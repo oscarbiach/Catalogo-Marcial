@@ -332,3 +332,14 @@ body:has(#pedido:not([hidden])) .nota,body:has(#ficha:not([hidden])) .nota{visib
  .catalogo-resultados .rail-categoria{top:48px;scroll-margin-top:48px}
 }
 
+.pedido-entrega{min-width:0;margin:4px 0 8px;padding:7px 9px 9px;border:1px solid #c4d6e6;border-radius:10px;background:#fff}
+.pedido-entrega legend{padding:0 5px;color:#102b44;font-size:14px;font-weight:850}
+.pedido-modalidades{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.pedido-modalidades label{display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 8px;border:1px solid #bfd2e5;border-radius:7px;color:#173e61;font-size:13px;font-weight:800;cursor:pointer}
+.pedido-modalidades input{width:16px;height:16px;margin:0;accent-color:#102b44}
+.pedido-modalidades label:has(input:checked){background:#e4eff9;border-color:#294e6d}
+.pedido-entrega-info{margin:7px 0 0;color:#405a73;font-size:12px}
+.pedido-envio-aviso{margin-top:7px;padding:7px 9px;background:#fff3d3;border-radius:7px;color:#49350e}
+.pedido-envio-aviso p{margin:0;font-size:12px;line-height:1.45}
+.pedido-envio-aviso button{min-height:40px;margin-right:6px;padding:0 3px;border:0;background:none;color:#3b300f;font:800 12px var(--texto);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+#pedido-enviar[aria-disabled=true]{opacity:.55;cursor:default}
