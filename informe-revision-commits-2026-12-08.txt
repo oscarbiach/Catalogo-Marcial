@@ -1,0 +1,145 @@
+INFORME DE REVISIÓN - Catálogo Marcial
+Commits revisados (llegaron directo a main el 08/12/2026):
+  e9d5205  Actualizar la portada y el catálogo móvil de Distribuidora Marcial
+  db437d3  Elegir envío o retiro en el pedido y validar el mínimo de envío
+
+Comparados contra: CLAUDE.md, auditoria/PLAN-MAESTRO.md, auditoria/PENDIENTES.md,
+los LEEME y las reglas escritas en el propio código.
+No se modificó nada del repositorio. Las pruebas no se corrieron en local; los
+resultados de abajo son los que ya registró GitHub Actions.
+
+======================================================================
+1. LAS PRUEBAS AUTOMÁTICAS FALLAN Y LOS COMMITS SE PUBLICARON IGUAL
+======================================================================
+
+CLAUDE.md y el plan dicen que la suite de regresión tiene que pasar en cada
+cambio. Ya fallaba en 2 casos antes de estos commits (la búsqueda que se guarda
+en la URL y la prueba sin conexión). Estos dos commits rompen 9 casos más, y el
+sitio se publicó de todos modos.
+
+  Commit e9d5205
+  - H01 (3 casos): "el 105 se pide por caja de 20".
+    Causa probable: se cambió el texto de la tarjeta. Decía "se pide por caja
+    de 20" y ahora dice "Caja de 20 · ...".
+  - Foto con fondo transparente: EncodingError en la imagen.
+    Causa no confirmada.
+
+  Commit db437d3
+  - H02, H03, H12 y formato del mensaje (4 casos).
+    Causa probable: sin elegir envío o retiro, el botón Enviar queda bloqueado.
+    El mensaje sale vacío y la referencia no se registra.
+
+Además, el flujo nuevo de envío o retiro no tiene ninguna prueba, aunque
+CLAUDE.md pide probar con Supabase simulado todo lo que toca pedidos.
+
+======================================================================
+2. CONTRADICCIONES CON LOS LEEME Y EL PLAN
+======================================================================
+
+1. Datos del negocio fijos en el código.
+   config.js dice que nombre, WhatsApp y demás datos se administran desde el
+   panel. Ahora la dirección, el mínimo de $50.000, las zonas, el horario y los
+   medios de pago están escritos a mano en el ticker (8 copias), la portada, las
+   preguntas frecuentes, el pie, el asistente y en app.js (MINIMO_ENVIO,
+   "Modalidad: Retiro en Marcial Candioti 2957"). Si algo cambia, hay que
+   editarlo en unos 6 lugares.
+
+2. Se dejó de mostrar config.direccion.
+   Se borró la línea que la ponía en el pie y se reemplazó por la dirección fija.
+
+3. banner_titulo del panel ya no funciona.
+   Se borró #banner-titulo del HTML, pero aplicarConfig lo sigue buscando
+   (docs/assets/js/app.js:822). Lo que se escriba en el panel no aparece y nada
+   avisa.
+
+4. El botón "Ver lista de precios" puede mentir.
+   apps-script/LEEME.md dice que ese texto aparece solo cuando hay LISTA_PDF.
+   Ahora el HTML lo trae fijo y apunta al catálogo, así que sin PDF diría
+   "lista de precios" y llevaría a otro lado.
+
+5. El tema oscuro no cubre las secciones nuevas.
+   Según el plan, el tema claro/oscuro sigue "sin cambios", y el HTML dice que
+   tokens.css es el "único lugar con valores". Pero inicio.css tiene 133 colores
+   escritos a mano, solo 17 variables y ninguna regla para el modo oscuro. Lo
+   nuevo queda claro sobre fondo oscuro, incluido el selector de envío o retiro
+   (background:#fff).
+
+6. El carrusel nuevo no respeta H16.
+   H16 pedía que el carrusel dejara de trabajar fuera de pantalla o con la
+   pestaña oculta. Ahora corre un setInterval cada 4,6 s para siempre. Antes
+   también se frenaba con la ficha o el pedido abiertos; ahora sigue moviéndose
+   detrás.
+
+7. Las categorías dependen de que falten las tildes.
+   Los botones nuevos buscan textos exactos como "Quesos y Lacteos".
+   PENDIENTES.md anota corregir las tildes en la planilla: el día que se
+   corrijan, esos botones dejan de funcionar sin ningún error.
+
+8. Versiones ?v=.
+   El HTML pide subir la versión del import map junto con la de app.js. app.js
+   pasó de 59 a 61 y el import map quedó en 48. Hoy no rompe nada porque
+   pedido.js y contrato.js no cambiaron, pero contradice la regla.
+
+======================================================================
+3. CONTRADICCIONES DENTRO DEL PROPIO CAMBIO (TEXTOS CONTRA LO QUE HACE)
+======================================================================
+
+9. "Envío gratis desde $50.000" no es lo que hace la página.
+   Ticker, preguntas frecuentes y asistente dan a entender que por debajo hay
+   envío pago. La página directamente no deja pedir envío por debajo de
+   $50.000. La pregunta "¿Hay un pedido mínimo?" tampoco lo aclara.
+
+10. El mínimo puede calcularse mal.
+    El total suma 0 por cada producto sin precio (subtotal || 0), así que puede
+    decir "te faltan $X" cuando el pedido real supera el mínimo. Con precios
+    ocultos o monedas mezcladas, en cambio, no se valida nada. Además se mide
+    después del descuento por código, cosa que los textos no dicen.
+
+11. Lo que se elige no queda guardado en la base.
+    La modalidad va en el mensaje de WhatsApp pero no en registrar_pedido (ni
+    en p_nota). El pedido registrado no coincide con el que recibe el negocio.
+
+12. El botón Enviar se bloquea sin explicación.
+    Hasta elegir envío o retiro queda deshabilitado y ningún mensaje dice por
+    qué. Esto incluye los carritos que la gente ya tenía guardados.
+
+13. El ícono de pausa del carrusel no refleja el estado real.
+    El botón Ⅱ/▶ cambia, pero el estado real también depende del mouse y del
+    toque.
+
+======================================================================
+4. DIFERENCIAS CON CÓMO ESTÁ ESCRITO EL RESTO DEL CÓDIGO
+======================================================================
+
+14. app.js está escrito en estilo viejo (var, function), en español y dentro
+    de un único bloque. El código nuevo tiene unas 120 líneas en estilo moderno
+    (const, funciones flecha), nombres en inglés (showCatalog, featuredTrack,
+    assistantAnswers) y queda fuera de ese bloque.
+
+15. Hay dos detectores de "reducir movimiento" (quietud y el nuevo
+    reducedMotion). Además, reducedMotion se usa antes de declararse: funciona
+    solo porque se lee dentro de un clic.
+
+16. Se borró el comentario [AUDITORIA H16] junto con su código, y la línea
+    nueva de modalidad quedó metida entre el comentario [AUDITORIA H12] y el
+    código que ese comentario explica.
+
+17. Accesibilidad. El enlace "Saltar al catálogo" ya no es lo primero que se
+    recorre con el teclado: ahora va primero el botón del ticker. Las tres
+    líneas de texto del ticker se repiten 8 veces en el HTML.
+
+======================================================================
+5. AUTORÍA
+======================================================================
+
+Los dos commits figuran como de oscarbiach, con el correo noreply de GitHub. Se
+hicieron con esa cuenta, desde la web o desde alguna integración con acceso a
+ella. Si no los hiciste vos, conviene revisar qué tiene acceso a tu cuenta en
+GitHub.
+
+======================================================================
+PRIORIDAD
+======================================================================
+
+Lo más urgente: punto 1 (pruebas rotas), punto 9 (los textos contradicen la
+regla del mínimo) y punto 12 (Enviar bloqueado sin explicación).
