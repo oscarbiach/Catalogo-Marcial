@@ -15,7 +15,6 @@
   background: linear-gradient(90deg, var(--m-marino-900) 32%, transparent 83%);
 }
 .portada-cuerpo { max-width: 59%; padding: clamp(24px, 3.1vw, 42px); }
-.portada-marca { display: block; margin-bottom: 16px; }
 .portada h1 { margin: 14px 0 10px; font: 800 clamp(36px, 5.15vw, 70px)/1 var(--display); letter-spacing: -.055em; text-wrap: balance; }
 .portada p { max-width: 37ch; margin: 0; color: var(--m-azul-100); line-height: 1.5; }
 .atencion { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; }
@@ -49,7 +48,7 @@
 .guia a, .ayuda-contacto, .preguntas summary, #como-llegar, #pedido-consulta { color: var(--marca); font-weight: 700; text-underline-offset: 4px; }
 .guia a, .ayuda-contacto { font-size: 14px; }
 .ayuda-contacto { display: inline-block; margin-top: 14px; }
-#catalogo-filtros, #como-comprar, #preguntas-frecuentes, #contacto, #ubicacion { scroll-margin-top: 76px; }
+#inicio, #catalogo-filtros, #como-comprar, #preguntas-frecuentes, #contacto, #ubicacion { scroll-margin-top: 76px; }
 #categorias-fotos { margin-block: 10px; }
 #categorias-fotos summary, .preguntas summary { cursor: pointer; font-size: 15px; }
 .categorias-fotos { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 10px; }
@@ -70,9 +69,7 @@
 .contacto-retiro { text-align: center; margin: 0 auto; }
 #ubicacion { width: min(100%, 650px); }
 #mapa-retiro { width: 100%; height: 185px; border: 1px solid var(--linea); border-radius: var(--r-medio); margin-block: 8px; }
-.herramientas-pedido { max-width: var(--ancho); margin: auto; padding: 9px 24px; display: flex; align-items: center; gap: 12px; }
-.buscador-productos { position: relative; flex: 1; min-width: 0; }
-.herramientas-pedido .carrito, .pedido-a-mano {
+.pedido-a-mano {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 44px;
   padding: 0 14px; border-radius: var(--m-r-pill); background: var(--marca); color: var(--marca-tinta); font: 700 14px var(--datos); cursor: pointer;
 }
@@ -84,7 +81,6 @@
 .pedido-a-mano.en-catalogo,
 #pedido:not([hidden]) ~ :is(.pedido-a-mano, .whatsapp-flotante),
 #ficha:not([hidden]) ~ :is(.pedido-a-mano, .whatsapp-flotante) { display: none; }
-.rail, .rail-categoria { top: 0; }
 .pieza { background: var(--losa); border: 1px solid var(--borde); border-radius: 15px; padding: 12px; gap: 9px; box-shadow: var(--flota-1); }
 .pieza .pieza-losa, .destacados .dest-foto { background: radial-gradient(ellipse at 50% 36%, var(--losa-2), color-mix(in srgb, var(--losa) 58%, var(--m-azul-300))); }
 .pieza .pieza-losa { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; overflow: hidden; border-radius: 9px; }
@@ -122,8 +118,6 @@
   .pasos-compra li { padding-block: 8px; }
   .pasos-compra li::before { top: 9px; }
   .pasos-compra span { margin-top: 1px; font-size: 13px; }
-  .herramientas-pedido { padding-inline: 12px; gap: 8px; }
-  .herramientas-pedido .carrito { font-size: 12px; padding-inline: 11px; }
   .pieza { padding: 8px; }
   .pieza .pieza-pie { flex: 1; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 7px; }
   .pieza .pieza-mando .mas, .pieza .pieza-mando .pieza-paso { width: 100%; min-height: 44px; }

@@ -574,7 +574,17 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
   try {
     const { pagina, errores } = await abrir(nav, base, { contexto: ctx });
     await esperarCatalogo(pagina);
-    assert.equal(await pagina.locator('body > header, #barra-inferior, #assistant-open').count(), 0);
+    assert.equal(await pagina.locator('body > header.barra + #inicio').count(), 1);
+    assert.ok(await pagina.locator('.barra .marca').isVisible());
+    assert.equal(await pagina.locator('.barra nav, .barra ul, .marcial-ticker, .preview-nav, #barra-inferior, #assistant-open').count(), 0);
+    await pagina.locator('#abrir-buscar').click();
+    await pagina.locator('#buscar').fill('pan');
+    await pagina.waitForURL('**/*?buscar=pan');
+    assert.match(await pagina.locator('#grilla').innerText(), /pan/i);
+    await pagina.locator('#cerrar-buscar').click();
+    assert.equal(await pagina.locator('#abrir-buscar').getAttribute('aria-expanded'), 'false');
+    assert.equal(await pagina.locator('#buscar').inputValue(), '');
+    await pagina.locator('#inicio').waitFor({ state: 'visible' });
     assert.equal(await pagina.locator('#inicio + #como-comprar + #catalogo-destacados').count(), 1);
     assert.ok(await pagina.locator('#inicio #ver-lista').isVisible());
     assert.ok(await pagina.locator('#video-compra').isHidden());
@@ -583,7 +593,7 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
     assert.ok(pagina.url().endsWith('#preguntas-frecuentes'));
     assert.equal(await pagina.locator('#whatsapp-flotante').getAttribute('href'), await pagina.locator('#pie-whatsapp').getAttribute('href'));
     await pagina.locator('#destacados-pista [data-accion="sumar"]').first().click();
-    // Volvemos a la portada para que la barra de herramientas del catálogo quede fuera de pantalla.
+    // El acceso al pedido también funciona desde la portada.
     await pagina.evaluate(() => window.scrollTo(0, 0));
     await pagina.locator('#nav-pedido').click();
     assert.ok(await pagina.locator('#pedido').isVisible());

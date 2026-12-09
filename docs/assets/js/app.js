@@ -2728,6 +2728,30 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     aplicarTema(ahora);
   });
 
+  // ---------- Buscador del celular: una lupa que abre el campo sobre la barra ----------
+
+  (function () {
+    var barra = document.querySelector('.barra');
+    var abrir = $('abrir-buscar');
+    var cerrar = $('cerrar-buscar');
+    if (!barra || !abrir || !cerrar) return;
+
+    function mostrar(si) {
+      barra.classList.toggle('buscando', si);
+      abrir.setAttribute('aria-expanded', si ? 'true' : 'false');
+      if (si) $('buscar').focus();
+    }
+    abrir.addEventListener('click', function () { mostrar(true); });
+    cerrar.addEventListener('click', function () {
+      $('buscar').value = '';
+      $('buscar').dispatchEvent(new Event('input', { bubbles: true }));
+      mostrar(false);
+    });
+    $('buscar').addEventListener('blur', function () {
+      if (!this.value) mostrar(false);
+    });
+  })();
+
   // Mientras el usuario no haya elegido, el sitio sigue al sistema en vivo.
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
     if (MODO_OSCURO && !temaGuardado()) aplicarTema(e.matches);

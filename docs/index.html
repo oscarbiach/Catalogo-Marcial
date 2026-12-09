@@ -53,19 +53,52 @@
   } catch (e) { /* sin localStorage: manda la preferencia del sistema */ }
 })();
 </script>
-<link rel="stylesheet" href="assets/css/inicio.css?v=63">
+<link rel="stylesheet" href="assets/css/inicio.css?v=64">
 </head>
 <body>
 
 
 <a class="saltar" href="#catalogo">Saltar al catálogo</a>
 
+<!-- ===================== Barra superior ===================== -->
+<header class="barra">
+  <a class="marca" href="#inicio" aria-label="Inicio">
+    <img class="logo-claro" src="assets/marca/logo/logo-horizontal.svg" alt="Marcial Distribuidora" width="164" height="30">
+    <img class="logo-oscuro" src="assets/marca/logo/logo-horizontal-blanco.svg" alt="" aria-hidden="true" width="164" height="30">
+  </a>
+
+  <div class="barra-buscar">
+    <svg class="lupa" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
+    </svg>
+    <input type="search" id="buscar" placeholder="Buscar" aria-label="Buscar producto" autocomplete="off">
+    <button class="buscar-cerrar" id="cerrar-buscar" type="button" aria-label="Cerrar la busqueda">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <button class="buscar-abrir" id="abrir-buscar" type="button" aria-label="Buscar producto" aria-expanded="false" aria-controls="buscar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+  </button>
+
+  <a class="boton-fantasma" id="cta-whatsapp" hidden target="_blank" rel="noopener">Consultar</a>
+
+  <button class="carrito" id="carrito" type="button" hidden aria-label="Ver mi pedido" aria-expanded="false" aria-controls="pedido">
+    <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-shopping-cart"/></svg>
+    <span class="carrito-cuenta" id="carrito-cuenta" hidden>0</span>
+  </button>
+
+  <!-- Visible solo con el modo oscuro habilitado (meta catalogo-modo-oscuro) -->
+  <button class="tema" id="tema" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro" hidden>
+    <span class="tema-pista"><span class="tema-bola"></span></span>
+  </button>
+</header>
+
 <!-- ===================== Portada ===================== -->
 
 <section class="portada" id="inicio" aria-labelledby="banner-titulo">
   <img class="portada-foto" src="assets/img/reparto.webp" alt="" fetchpriority="high">
   <div class="portada-cuerpo">
-    <img class="portada-marca" src="assets/marca/logo/logo-horizontal-blanco.svg" alt="Marcial Distribuidora" width="158" height="29">
     <span class="atencion" id="atencion">Horarios de retiro</span>
     <h1 id="banner-titulo" tabindex="-1">Tu pedido, en camino</h1>
     <p>Somos una distribuidora de alimentos de Santa Fe. Abastecemos comercios, cocinas y hogares de la zona.</p>
@@ -125,26 +158,6 @@
 
 <!-- ===================== Filtros ===================== -->
 <div class="catalogo-resultados">
-<div class="herramientas-pedido">
-  <div class="buscador-productos">
-    <svg class="lupa" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
-    </svg>
-    <input type="search" id="buscar" placeholder="Buscar un producto" aria-label="Buscar producto" autocomplete="off">
-  </div>
-  <a class="boton-fantasma" id="cta-whatsapp" hidden target="_blank" rel="noopener">Consultar</a>
-
-  <button class="carrito" id="carrito" type="button" hidden aria-label="Ver mi pedido" aria-expanded="false" aria-controls="pedido">
-    <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-shopping-cart"/></svg>
-    Mi pedido
-    <span class="carrito-cuenta" id="carrito-cuenta" hidden>0</span>
-  </button>
-
-  <!-- Visible solo con el modo oscuro habilitado (meta catalogo-modo-oscuro) -->
-  <button class="tema" id="tema" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro" hidden>
-    <span class="tema-pista"><span class="tema-bola"></span></span>
-  </button>
-</div>
 <nav id="catalogo-controles" class="rail" aria-label="Filtros del catalogo">
   <!-- En el celular la categoria queda fija arriba al bajar; marca y orden se
        van con el scroll. -->
@@ -362,14 +375,14 @@
 <script type="importmap">
 {
   "imports": {
-    "./assets/js/contrato.js": "./assets/js/contrato.js?v=63",
-    "./assets/js/atencion.js": "./assets/js/atencion.js?v=63",
-    "./assets/js/inicio.js": "./assets/js/inicio.js?v=63",
-    "./assets/js/pedido.js": "./assets/js/pedido.js?v=63"
+    "./assets/js/contrato.js": "./assets/js/contrato.js?v=64",
+    "./assets/js/atencion.js": "./assets/js/atencion.js?v=64",
+    "./assets/js/inicio.js": "./assets/js/inicio.js?v=64",
+    "./assets/js/pedido.js": "./assets/js/pedido.js?v=64"
   }
 }
 </script>
-<script src="config.js?v=63"></script>
-<script type="module" src="assets/js/app.js?v=63"></script>
+<script src="config.js?v=64"></script>
+<script type="module" src="assets/js/app.js?v=64"></script>
 </body>
 </html>
