@@ -63,11 +63,6 @@ export function iniciarPortada(quietud) {
   document.addEventListener('visibilitychange', programarHora);
   programarHora();
 
-  const carrito = porId('carrito');
-  new IntersectionObserver(([entrada]) => {
-    porId('nav-pedido').classList.toggle('en-catalogo', entrada.isIntersecting);
-  }).observe(carrito);
-
   const pista = porId('destacados-pista');
   function desplazar(direccion) {
     const primera = pista.firstElementChild;

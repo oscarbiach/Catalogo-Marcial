@@ -801,8 +801,10 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     datos.productos.forEach(function (p, i) { p.posicion = i; });
     marcarMasVendidos(datos.productos);
     aplicarConfig(datos.config);
-    llenarCategorias(datos.categorias);
-    llenarAccesos(datos.categorias);
+    var categoriasActivas = new Set(datos.productos.map(p => p.categoria).filter(Boolean));
+    var categorias = [...new Set([...datos.categorias, ...categoriasActivas])].filter(c => categoriasActivas.has(c));
+    llenarCategorias(categorias);
+    llenarAccesos(categorias, datos.productos);
     llenarMarcas(datos.marcas);
     dibujar();
     dibujarDestacados();
@@ -970,6 +972,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
   }
 
   $('filtro-categoria').addEventListener('change', function (e) {
+    limpiarRubroAnterior();
     estado.filtro.categoria = e.target.value;
     dibujar();
     volverAlCatalogo();
@@ -982,32 +985,50 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     'panificados': 'pan-categoria', 'mayonesas y aderezos': 'aderezos', 'congelados': 'congelados',
   };
 
-  function llenarAccesos(categorias) {
-    var conFoto = categorias.filter(function (c) { return Object.hasOwn(fotosCategorias, normalizar(c)); });
-    $('categorias-fotos').hidden = !conFoto.length;
-    $('accesos-categorias').innerHTML = conFoto.map(function (c) {
-      return '<button type="button" data-categoria="' + escapar(c) + '"><img alt="" loading="lazy" src="assets/img/inicio/' +
-        fotosCategorias[normalizar(c)] + '.webp"><span>' + escapar(c) + '</span></button>';
+  function llenarAccesos(categorias, productos) {
+    var primeraFoto = new Map();
+    productos.forEach(function (p) {
+      if (!primeraFoto.has(p.categoria) && p.imagenes.length) primeraFoto.set(p.categoria, p.imagenes[0]);
+    });
+    var tieneFotoLocal = c => Object.hasOwn(fotosCategorias, normalizar(c));
+    var ordenadas = categorias.filter(tieneFotoLocal).concat(categorias.filter(c => !tieneFotoLocal(c)));
+    $('ver-categorias').hidden = ordenadas.length <= 5;
+    $('accesos-categorias').innerHTML = ordenadas.map(function (c) {
+      var clave = normalizar(c);
+      var foto = '';
+      if (Object.hasOwn(fotosCategorias, clave)) {
+        foto = '<img alt="" loading="lazy" src="assets/img/inicio/' + fotosCategorias[clave] + '.webp">';
+      } else if (primeraFoto.has(c)) {
+        var id = primeraFoto.get(c);
+        foto = '<img alt="" loading="lazy" src="' + escapar(urlImagen(id)) + '" data-alterna="' + escapar(urlImagenAlterna(id)) + '">';
+      }
+      return '<button type="button" data-categoria="' + escapar(c) + '">' + foto + '<span>' + escapar(c) + '</span></button>';
     }).join('');
   }
 
-  function actualizarRubro(valor) {
-    estado.rubro = rubroValido(valor);
+  $('ver-categorias').addEventListener('click', function () {
+    var abiertas = $('accesos-categorias').classList.toggle('todas');
+    this.setAttribute('aria-expanded', String(abiertas));
+    this.textContent = abiertas ? 'Ver menos' : 'Ver todas';
+  });
+
+  // Un enlace anterior puede traer ?rubro. Al elegir otra categoría se sale de esa selección.
+  function limpiarRubroAnterior() {
+    if (!estado.rubro) return;
+    estado.rubro = '';
     var url = new URL(location.href);
-    if (estado.rubro) url.searchParams.set('rubro', estado.rubro);
-    else url.searchParams.delete('rubro');
+    url.searchParams.delete('rubro');
     history.replaceState(null, '', url);
   }
 
-  function mostrarSeleccion(categoria, rubro, irAlInicio) {
+  function mostrarSeleccion(categoria, irAlInicio) {
     clearTimeout(debounce);
-    actualizarRubro(rubro);
+    limpiarRubroAnterior();
     estado.filtro = { texto: '', categoria: categoria, marca: '' };
     $('buscar').value = '';
     $('filtro-marca').value = '';
     $('filtro-categoria').value = categoria;
     escribirBusquedaEnUrl('');
-    $('categorias-fotos').open = false;
     dibujar();
     var ubicacion = irAlInicio ? 'inicio' : 'catalogo-filtros';
     $(irAlInicio ? 'banner-titulo' : 'catalogo-titulo').focus({ preventScroll: true });
@@ -1015,17 +1036,13 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
   }
   document.querySelectorAll('a[href="#inicio"]').forEach(function (enlace) {
     enlace.addEventListener('click', function () {
-      if (estado.datos && $('inicio').hidden) mostrarSeleccion('', '', true);
+      if (estado.datos && $('inicio').hidden) mostrarSeleccion('', true);
     });
   });
-  $('rubros').addEventListener('click', function (e) {
-    var boton = e.target.closest('[data-rubro]');
-    if (boton && estado.datos) mostrarSeleccion('', boton.dataset.rubro);
-  });
-  $('salir-rubro').addEventListener('click', function () { mostrarSeleccion('', ''); });
+  $('ver-todo').addEventListener('click', function () { mostrarSeleccion(''); });
   $('accesos-categorias').addEventListener('click', function (e) {
     var boton = e.target.closest('[data-categoria]');
-    if (boton) mostrarSeleccion(boton.dataset.categoria, '');
+    if (boton) mostrarSeleccion(boton.dataset.categoria);
   });
 
   $('buscar').addEventListener('input', function (evento) {
@@ -1052,7 +1069,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
 
   $('limpiar-filtros').addEventListener('click', function () {
     clearTimeout(debounce);
-    actualizarRubro('');
+    limpiarRubroAnterior();
     estado.filtro = { texto: '', categoria: '', marca: '' };
     $('buscar').value = '';
     $('filtro-categoria').value = '';
@@ -1296,10 +1313,9 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     $('catalogo-destacados').hidden = hayFiltros;
     $('inicio').hidden = hayFiltros;
     $('como-comprar').hidden = hayFiltros;
-    $('negocios').hidden = hayFiltros;
+    $('categorias-fotos').hidden = hayFiltros || !$('accesos-categorias').childElementCount;
     $('catalogo-titulo').textContent = estado.rubro || (hayFiltros ? 'Resultados del catálogo' : 'Catálogo completo');
-    $('salir-rubro').hidden = !hayFiltros;
-    $('salir-rubro').textContent = 'Ver todo el catálogo';
+    $('ver-todo').hidden = !hayFiltros;
     estado.visibles = filtrar();
     $('estado-vacio').hidden = estado.visibles.length > 0;
 
@@ -2258,27 +2274,21 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     cerrarConfirmacion();
   }
 
-  /** Cuentas del carrito (encabezado) y del item Pedido (barra inferior). */
+  /** El acceso flotante al pedido aparece al sumar el primer producto. */
   function actualizarCarrito(lineas) {
     var activo = pedidosActivos();
     var config = (estado.datos && estado.datos.config) || {};
     var cuantos = cantidadTotal(lineas);
 
-    $('carrito').hidden = !activo;
-    $('nav-pedido').hidden = !activo || !cuantos;
-    ['carrito-cuenta', 'nav-cuenta'].forEach(function (id) {
-      var el = $(id);
-      if (!el) return;
-      var cambio = el.textContent !== String(cuantos);
-      el.textContent = cuantos;
-      el.hidden = !cuantos;
-      // Un golpe corto cuando suma o resta: confirma que el toque llego
-      if (cambio && cuantos) {
-        el.classList.remove('salta');
-        void el.offsetWidth;
-        el.classList.add('salta');
-      }
-    });
+    $('carrito').hidden = !activo || !cuantos;
+    var cuenta = $('carrito-cuenta');
+    var cambio = cuenta.textContent !== String(cuantos);
+    cuenta.textContent = cuantos;
+    if (cambio && cuantos) {
+      cuenta.classList.remove('salta');
+      void cuenta.offsetWidth;
+      cuenta.classList.add('salta');
+    }
 
     // La consulta suelta solo tiene sentido si no hay pedidos
     $('cta-whatsapp').hidden = !config.whatsapp || activo;
@@ -2318,13 +2328,10 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
   }
 
   function marcarPedidoAbierto(abierto) {
-    ['carrito', 'nav-pedido'].forEach(function (id) {
-      if ($(id)) $(id).setAttribute('aria-expanded', abierto ? 'true' : 'false');
-    });
+    $('carrito').setAttribute('aria-expanded', String(abierto));
   }
 
   $('carrito').addEventListener('click', abrirPedido);
-  $('nav-pedido').addEventListener('click', abrirPedido);
   $('pedido-cerrar').addEventListener('click', cerrarPedido);
   $('pedido-velo').addEventListener('click', cerrarPedido);
 

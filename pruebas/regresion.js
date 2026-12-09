@@ -382,15 +382,26 @@ caso('H18 Filtro elegido sobre la cache se conserva al llegar el catalogo fresco
   await contexto.close();
 });
 
-caso('Filtros: categoría, marca y orden siguen disponibles sin elegir un rubro', async (nav, base) => {
-  const { pagina, errores } = await abrir(nav, base);
+caso('Filtros: las tarjetas por categoría y los selectores usan las mismas categorías', async (nav, base) => {
+  const extra = ['Aceites', 'Carnes', 'Congelados'].map((categoria, i) => ({
+    ...filasSupabase()[0], id: String(801+i), categoria,
+  }));
+  const { pagina, errores } = await abrir(nav, base, {extra});
   await esperarCatalogo(pagina);
   assert.strictEqual(await pagina.locator('.rail select:visible').count(), 3);
-  assert.strictEqual(await pagina.locator('#rubros [data-rubro]').count(), 5);
+  assert.strictEqual(await pagina.locator('#rubros, [data-rubro]').count(), 0);
+  const tarjetas = pagina.locator('#accesos-categorias button');
+  const opciones = await pagina.locator('#filtro-categoria option:not([value=""])').allTextContents();
+  assert.deepStrictEqual((await tarjetas.allTextContents()).sort(), opciones.sort());
+  assert.equal(await pagina.locator('#accesos-categorias button:visible').count(), 5);
+  await pagina.getByRole('button', {name: 'Ver todas', exact: true}).click();
+  assert.equal(await pagina.locator('#accesos-categorias button:visible').count(), 6);
+  await pagina.getByRole('button', {name: 'Ver menos', exact: true}).click();
+  assert.equal(await pagina.locator('#accesos-categorias button:visible').count(), 5);
   await pagina.locator('#filtro-categoria').selectOption('Mayonesas y Aderezos');
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza').evaluateAll((els) => els.map((e) => e.dataset.id)), ['300']);
   await pagina.locator('#filtro-categoria').selectOption('');
-  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 3);
+  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 6);
   assert.deepStrictEqual(errores, []);
 });
 
@@ -523,7 +534,7 @@ caso('Entrega: un precio faltante, monedas distintas o precios ocultos requieren
   }
 });
 
-caso('Portada: dirección y título del panel, rubros, categorías con acentos y ranking sin promoción manual', async (nav, base) => {
+caso('Portada: dirección y título, categorías con acentos, enlaces anteriores y ranking', async (nav, base) => {
   const queso = { ...filasSupabase()[1], id: '777', nombre: 'Queso especial', categoria: 'Quesos y Lácteos', rubros: ['Pizzeria'] };
   const { pagina, errores } = await abrir(nav, base, { extra: [queso], config: [
     { clave: '_categorias', valor: '["Panificados","Quesos y Lácteos"]' },
@@ -539,13 +550,14 @@ caso('Portada: dirección y título del panel, rubros, categorías con acentos y
   assert.strictEqual(await pagina.locator('#destacados-pista article').count(), 1);
   assert.strictEqual(await pagina.locator('#destacados-pista article').first().getAttribute('data-id'), '777');
   await pagina.locator('#alternar-destacados').click();
-  await pagina.getByRole('button', { name: 'Pizzería' }).click();
+  await pagina.goto(base + '/index.html?rubro=' + encodeURIComponent('Pizzería'));
+  await pagina.locator('#grilla .pieza[data-id="777"]').waitFor();
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
   await pagina.reload();
   await pagina.locator('#grilla .pieza[data-id="777"]').waitFor();
   assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 1);
-  await pagina.locator('#salir-rubro').click();
-  await pagina.locator('#categorias-fotos summary').click();
+  await pagina.locator('#ver-todo').click();
+  assert.equal(await pagina.locator('#catalogo-destacados + section#categorias-fotos + #catalogo-filtros').count(), 1);
   await pagina.getByRole('button', { name: 'Quesos y Lácteos' }).click();
   assert.strictEqual(await pagina.locator('#filtro-categoria').inputValue(), 'Quesos y Lácteos');
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
@@ -595,7 +607,8 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
     await pagina.locator('#destacados-pista [data-accion="sumar"]').first().click();
     // El acceso al pedido también funciona desde la portada.
     await pagina.evaluate(() => window.scrollTo(0, 0));
-    await pagina.locator('#nav-pedido').click();
+    assert.equal(await pagina.locator('.barra [aria-controls="pedido"]').count(), 0);
+    await pagina.locator('#carrito').click();
     assert.ok(await pagina.locator('#pedido').isVisible());
     assert.ok(await pagina.locator('#whatsapp-flotante').isHidden());
     assert.deepStrictEqual(errores, []);

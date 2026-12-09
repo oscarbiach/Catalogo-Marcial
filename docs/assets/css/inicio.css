@@ -26,16 +26,13 @@
 .portada-acciones #ver-lista { padding: 11px 15px; border: 1px solid var(--m-sobre-marino-2); border-radius: var(--r-chico); text-decoration: none; }
 .portada-acciones #ver-lista:hover { border-color: currentColor; }
 .portada a:focus-visible { outline-color: var(--m-prueba-fondo); }
-.negocios { padding-bottom: 4px; }
-.rubros, .controles-pista { display: flex; flex-wrap: wrap; gap: 8px; }
-.rubros { margin-top: 12px; }
-.rubros button, .controles-pista button, #salir-rubro, .pedido-envio-aviso button {
+.controles-pista button, #ver-todo, .pedido-envio-aviso button {
   font: 700 14px var(--datos); color: var(--marca); background: var(--losa);
   border: 1px solid var(--borde); border-radius: var(--m-r-pill); padding: 9px 14px; cursor: pointer;
 }
-.rubros button:hover, .rubros [aria-pressed="true"], .controles-pista button:hover { color: var(--marca-tinta); background: var(--marca); }
+.controles-pista button:hover { color: var(--marca-tinta); background: var(--marca); }
 .controles-pista button { min-width: 40px; min-height: 40px; }
-.controles-pista { flex: none; flex-wrap: nowrap; }
+.controles-pista { display: flex; flex: none; gap: 8px; }
 .alternar-destacados { margin-top: 5px; text-decoration: underline; text-underline-offset: 3px; }
 .contenedor .destacados { margin: 0; padding: 0; }
 .destacados-pista { mask-image: none; -webkit-mask-image: none; scroll-snap-type: x proximity; }
@@ -49,11 +46,18 @@
 .guia a, .ayuda-contacto { font-size: 14px; }
 .ayuda-contacto { display: inline-block; margin-top: 14px; }
 #inicio, #catalogo-filtros, #como-comprar, #preguntas-frecuentes, #contacto, #ubicacion { scroll-margin-top: 76px; }
-#categorias-fotos { margin-block: 10px; }
-#categorias-fotos summary, .preguntas summary { cursor: pointer; font-size: 15px; }
-.categorias-fotos { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 10px; }
-.categorias-fotos button { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 4px; border: 1px solid var(--borde); border-radius: var(--r-chico); color: var(--tinta); background: var(--losa); font: 650 13px var(--datos); cursor: pointer; }
-.categorias-fotos img { width: 40px; height: 40px; object-fit: contain; }
+.preguntas summary { cursor: pointer; font-size: 15px; }
+.categorias-fotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.categorias-fotos:not(.todas) button:nth-child(n+6) { display: none; }
+#ver-categorias { flex: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.categorias-fotos button {
+  display: grid; grid-template-rows: 80px auto; gap: 6px; padding: 8px 12px 12px;
+  border: 1px solid var(--borde); border-radius: var(--r-medio); box-shadow: var(--flota-1);
+  color: var(--tinta); background: var(--losa); text-align: left; font: 700 14px/1.3 var(--datos); cursor: pointer;
+}
+.categorias-fotos button:hover, .categorias-fotos button:focus-visible { border-color: var(--marca); }
+.categorias-fotos img { width: 100%; height: 80px; object-fit: contain; }
+.categorias-fotos button span:only-child { grid-row: 1 / -1; align-self: center; }
 .precio-unidad-etiqueta, .precio-aclaracion, .ficha-precio small { display: block; color: var(--tinta-2); font: 650 12px/1.35 var(--datos); }
 .pieza .pieza-precios { min-width: 0; }
 .pieza .pieza-unit { white-space: normal; }
@@ -78,7 +82,6 @@
 .whatsapp-flotante svg { width: 29px; height: 29px; fill: currentColor; }
 .pedido-a-mano { left: 16px; border: 1px solid var(--borde); }
 .pedido-a-mano .ico { width: 18px; height: 18px; }
-.pedido-a-mano.en-catalogo,
 #pedido:not([hidden]) ~ :is(.pedido-a-mano, .whatsapp-flotante),
 #ficha:not([hidden]) ~ :is(.pedido-a-mano, .whatsapp-flotante) { display: none; }
 .pieza { background: var(--losa); border: 1px solid var(--borde); border-radius: 15px; padding: 12px; gap: 9px; box-shadow: var(--flota-1); }
@@ -110,9 +113,7 @@
   .portada-foto { width: 78%; object-position: 100% center; }
   .portada::before { background: linear-gradient(90deg, var(--m-marino-900) 21%, color-mix(in srgb, var(--m-marino-900) 87%, transparent) 55%, color-mix(in srgb, var(--m-marino-900) 12%, transparent)); }
   .portada p { max-width: 28ch; font-size: 14px; }
-  .negocios { padding-top: 18px; }
-  .rubros { flex-wrap: nowrap; overflow-x: auto; padding: 3px 2px 7px; }
-  .rubros button { flex-shrink: 0; }
+  .categorias-fotos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .destacados .dest-foto { height: 92px; }
   .pasos-compra { grid-template-columns: 1fr; gap: 6px; }
   .pasos-compra li { padding-block: 8px; }
