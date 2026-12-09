@@ -29,8 +29,10 @@ jobs:
           node-version: 22
       - name: Sintaxis del sitio
         run: for f in docs/assets/js/*.js docs/sw.js; do node --check "$f"; done
-      - name: Logica pura (contrato.js y pedido.js)
-        run: node pruebas/unidad/logica.test.mjs
+      - name: Lógica del catálogo, entrega y horarios
+        run: |
+          node pruebas/unidad/logica.test.mjs
+          node --test pruebas/unidad/entrega.test.mjs
       - name: Edge Function registrar-pedido
         run: node pruebas/unidad/registrar-pedido.test.mjs
       - name: Apps Script (planilla simulada)

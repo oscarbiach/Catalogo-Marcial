@@ -46,8 +46,8 @@ window.CATALOGO_CONFIG = {
   // WhatsApp, sin arriesgar que falle el registro de pedidos actual.
   CODIGOS_SERVIDOR_ACTIVOS: false,
 
-  // Seleccion comercial del carrusel. Se muestra antes que el ranking de
-  // pedidos web, que todavia no representa todas las ventas del negocio.
+  // Selección «Recomendados por Marcial». El panel puede reemplazarla con
+  // destacados_catalogo. «Los más pedidos» toma el orden de Supabase.
   DESTACADOS_CATALOGO: ['p_6159e7ec-e4a', '117'],
 
   // Verificacion anti-robots de los pedidos (Cloudflare Turnstile).

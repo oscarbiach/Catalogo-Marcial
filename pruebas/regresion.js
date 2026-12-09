@@ -74,7 +74,7 @@ async function abrir(navegador, base, opciones) {
   const o = Object.assign({ supabase: 'ok', registro: null, storage: null, demoraSupabase: 0, sincronizadoEn: null, extra: [], ruta: '/index.html' }, opciones);
   const contexto = o.contexto || await navegador.newContext({ serviceWorkers: 'block' });
   const registros = [];
-  await contexto.route(/drive\.google\.com|googleusercontent|wa\.me|whatsapp/, (r) => r.fulfill({ status: 204, body: '' }));
+  await contexto.route(/(?:drive|maps)\.google\.com|googleusercontent|wa\.me|whatsapp/, (r) => r.fulfill({ status: 204, body: '' }));
   await contexto.route(SB + '/rest/v1/**', async (r) => {
     const url = r.request().url();
     if (url.includes('/rpc/registrar_pedido')) {
@@ -86,7 +86,7 @@ async function abrir(navegador, base, opciones) {
     if (o.supabase === 'caido') return r.fulfill({ status: 503, body: 'caido' });
     if (o.supabase === 'colgado') return; // nunca responde
     if (o.demoraSupabase) await new Promise((x) => setTimeout(x, o.demoraSupabase));
-    const cuerpo = url.includes('/productos') ? filasSupabase().concat(o.extra) : configSupabase(o.sincronizadoEn);
+    const cuerpo = url.includes('/productos') ? filasSupabase().concat(o.extra) : configSupabase(o.sincronizadoEn).concat(o.config || []);
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) });
   });
   await contexto.route(/script\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o.appsScript || APPS_SCRIPT) }));
@@ -100,7 +100,7 @@ async function abrir(navegador, base, opciones) {
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.message));
-  await pagina.goto(base + o.ruta);
+  await pagina.goto(base + o.ruta, { waitUntil: 'domcontentloaded' });
   return { pagina, contexto, registros, errores };
 }
 
@@ -160,14 +160,14 @@ caso('H01 Supabase: el 105 se pide por caja de 20 y el subtotal es de la caja', 
 });
 
 caso('La busqueda queda en la URL y sobrevive una recarga', async (nav, base) => {
-  const { pagina } = await abrir(nav, base, { ruta: '/index.html?buscar=panceta' });
+  const { pagina } = await abrir(nav, base, { ruta: '/index.html?buscar=pan' });
   await esperarCatalogo(pagina);
-  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'panceta');
-  assert.ok(await pagina.locator('#grilla .pieza').count() > 0);
+  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'pan');
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Pan de campo']);
   await pagina.reload();
   await esperarCatalogo(pagina);
-  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'panceta');
-  assert.match(pagina.url(), /[?&]buscar=panceta/);
+  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'pan');
+  assert.match(pagina.url(), /[?&]buscar=pan/);
 });
 
 caso('H01 Respaldo sin reglas conocidas: modo consulta, sin carrito y con aviso', async (nav, base) => {
@@ -211,6 +211,7 @@ caso('H02 Enviar: registra con p_ref, muestra "registrado" y reenviar no cambia 
   await esperarCatalogo(pagina);
   await sumar(pagina, '300', 2);
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   const href = await pagina.locator('#pedido-enviar').getAttribute('href');
   assert.match(decodeURIComponent(href), /Ref: [0-9A-F]{8}/);
   await pagina.locator('#pedido-enviar').click();
@@ -237,6 +238,7 @@ caso('H02 Registro rechazado (HTTP 400) se informa, no se presenta como exito', 
   await esperarCatalogo(pagina);
   await sumar(pagina, '300');
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.locator('#pedido-enviar').click();
   await pagina.locator('#enviado-registro.alerta').waitFor();
   assert.match(await pagina.locator('#enviado-registro').innerText(), /ya no estan disponibles/);
@@ -265,6 +267,7 @@ caso('H03 Con Turnstile activo: el pedido va a la Edge Function con el token', a
   await esperarCatalogo(pagina);
   await sumar(pagina, '300', 2);
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.waitForFunction(() => window.turnstile);
   await pagina.waitForTimeout(100);
   await pagina.locator('#pedido-enviar').click();
@@ -320,6 +323,7 @@ caso('H12 Nota de 300 caracteres de emojis: el enlace no pasa el limite', async 
   await esperarCatalogo(pagina);
   await sumar(pagina, '300');
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.locator('#pedido-nombre').fill('\u{1F600}'.repeat(200));
   await pagina.locator('#pedido-nota').fill('\u{1F600}'.repeat(200));
   const href = await pagina.locator('#pedido-enviar').getAttribute('href');
@@ -345,8 +349,13 @@ caso('PWA Sin conexion: la segunda visita abre con el catalogo guardado', async 
   await esperarCatalogo(pagina);
   await pagina.evaluate(() => navigator.serviceWorker.ready);
   // La cascara quedo guardada: index, CSS, JS y fuente.
-  const guardados = await pagina.evaluate(async () => (await (await caches.open('catalogo-cascara-v1')).keys()).map((r) => r.url));
-  for (const parte of ['index.html', 'app.js', 'contrato.js', 'pedido.js', 'styles.css', 'config.js', 'manrope-latin-var.woff2']) {
+  await pagina.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const guardados = await pagina.evaluate(async () => {
+    const claves = (await caches.keys()).filter(k => k.startsWith('catalogo-cascara-'));
+    const archivos = await Promise.all(claves.map(async k => (await caches.open(k)).keys()));
+    return archivos.flat().map(r => r.url);
+  });
+  for (const parte of ['index.html', 'app.js', 'contrato.js', 'pedido.js', 'inicio.js', 'atencion.js', 'styles.css', 'config.js', 'manrope-latin-var.woff2']) {
     assert.ok(guardados.some((u) => u.includes(parte)), 'falta en la cache: ' + parte);
   }
   await contexto.setOffline(true);
@@ -373,11 +382,11 @@ caso('H18 Filtro elegido sobre la cache se conserva al llegar el catalogo fresco
   await contexto.close();
 });
 
-caso('Filtros: tres listas (categoria, marca, orden) y sin menu de rubros', async (nav, base) => {
+caso('Filtros: categoría, marca y orden siguen disponibles sin elegir un rubro', async (nav, base) => {
   const { pagina, errores } = await abrir(nav, base);
   await esperarCatalogo(pagina);
   assert.strictEqual(await pagina.locator('.rail select:visible').count(), 3);
-  assert.strictEqual(await pagina.locator('#abrir-rubros, #rubros, #chips, .wasap').count(), 0);
+  assert.strictEqual(await pagina.locator('#rubros [data-rubro]').count(), 5);
   await pagina.locator('#filtro-categoria').selectOption('Mayonesas y Aderezos');
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza').evaluateAll((els) => els.map((e) => e.dataset.id)), ['300']);
   await pagina.locator('#filtro-categoria').selectOption('');
@@ -431,6 +440,7 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   await pagina.keyboard.press('Escape');
   await sumar(pagina, '401'); await sumar(pagina, '300', 2);
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.locator('#pedido-nombre').fill('Elos');
   // Carrito: casilla en las dos pancetas, marcada solo en la de Bosio; el subtotal suma el 15 %
   assert.strictEqual(await pagina.locator('#pedido-lineas [data-accion="feteado"]').count(), 2);
@@ -441,8 +451,9 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   const lineas = t.split('\n');
   assert.match(lineas[0], /^\*Pedido - Marcial\*$/);
   assert.match(lineas[1], /^Ref: [0-9A-F]{8}$/);
-  assert.strictEqual(lineas[2], 'Cliente: Elos');
-  assert.strictEqual(lineas[3], '');
+  assert.strictEqual(lineas[2], 'Modalidad: Retiro');
+  assert.strictEqual(lineas[3], 'Cliente: Elos');
+  assert.strictEqual(lineas[4], '');
   assert.ok(!/^\d+\. /m.test(t), 'sin numerar: ' + t);
   assert.match(t, /Panceta ahumada - Bosio \(BOS-004\)\n   1 kg - \$\s?26\.927,25\n   Feteada \(\+15%\)/);
   assert.match(t, /Panceta Ahumada - Klein \(KLE-003\)\n   1 kg - \$\s?14\.287\n   Sin fetear/);
@@ -460,6 +471,102 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
   assert.deepStrictEqual(registros[0].p_items.map((i) => i.id).sort(), ['300', '400', '401']);
   assert.deepStrictEqual(errores, []);
+});
+
+caso('Entrega: umbral en pesos, descuento, retiro sin mínimo y misma modalidad en registro y WhatsApp', async (nav, base) => {
+  const { pagina, registros, errores } = await abrir(nav, base, {
+    storage: { catalogo_pedido_v1: '{"300":99}' },
+    config: [{ clave: 'direccion', valor: 'Dirección de prueba 15' }],
+  });
+  await esperarCatalogo(pagina);
+  await pagina.locator('#carrito').click();
+  const enviar = pagina.locator('#pedido-enviar');
+  assert.strictEqual(await enviar.getAttribute('href'), null);
+  assert.match(await pagina.locator('#pedido-entrega-info').innerText(), /Elegí envío o retiro/);
+  await pagina.getByRole('radio', { name: 'Envío' }).check();
+  assert.match(await pagina.locator('#pedido-envio-faltante').innerText(), /500/);
+  assert.strictEqual(await pagina.locator('#pedido-copiar').isDisabled(), true);
+  await pagina.locator('#pedido-lineas [data-accion="sumar"]').click(); // 100 × $500
+  assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Modalidad: Envío/);
+  await pagina.locator('#pedido-codigo').fill('CYBERMARCIAL');
+  assert.strictEqual(await enviar.getAttribute('href'), null);
+  assert.match(await pagina.locator('#pedido-envio-faltante').innerText(), /5\.000/);
+  await pagina.locator('#pedido-elegir-retiro').click();
+  assert.match(await pagina.locator('#pedido-entrega-info').innerText(), /Dirección de prueba 15.*sábados de 9:00 a 13:00/);
+  assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Total con descuento:.*45\.000/);
+  await pagina.locator('#pedido-codigo').fill('ARC1');
+  await pagina.locator('#pedido-nota').fill('Reservar para mañana');
+  assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Referido por Angel/);
+  await enviar.click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.strictEqual(registros[0].p_nota, 'Modalidad: Retiro\nCodigo informado: ARC1\nReservar para mañana');
+  assert.deepStrictEqual(errores, []);
+});
+
+caso('Entrega: un precio faltante, monedas distintas o precios ocultos requieren cotización', async (nav, base) => {
+  for (const variante of ['sin-precio', 'otra-moneda', 'ocultos']) {
+    const extra = { ...filasSupabase()[2], id: '999', precio: variante === 'sin-precio' ? null : 60000, moneda: variante === 'otra-moneda' ? 'USD' : 'ARS' };
+    const { pagina, contexto, registros } = await abrir(nav, base, {
+      extra: [extra], config: variante === 'ocultos' ? [{ clave: 'mostrar_precios', valor: 'no' }] : [],
+      storage: { catalogo_pedido_v1: '{"300":101,"999":1}', catalogo_modalidad_v1: 'envio' },
+    });
+    await esperarCatalogo(pagina);
+    await pagina.locator('#carrito').click();
+    assert.strictEqual(await pagina.locator('#pedido-enviar').getAttribute('href'), null, variante);
+    assert.match(await pagina.locator('#pedido-envio-faltante').innerText(), /cotizar/);
+    assert.strictEqual(await pagina.locator('#pedido-consulta').isVisible(), true);
+    assert.strictEqual(await pagina.locator('#pedido-copiar').isDisabled(), true);
+    await pagina.locator('#pedido-elegir-retiro').click();
+    assert.match(await pagina.locator('#pedido-enviar').getAttribute('href'), /wa\.me/);
+    assert.strictEqual(registros.length, 0);
+    await contexto.close();
+  }
+});
+
+caso('Portada: dirección y título del panel, rubros, categorías con acentos y ranking sin promoción manual', async (nav, base) => {
+  const queso = { ...filasSupabase()[1], id: '777', nombre: 'Queso especial', categoria: 'Quesos y Lácteos', rubros: ['Pizzeria'] };
+  const { pagina, errores } = await abrir(nav, base, { extra: [queso], config: [
+    { clave: '_categorias', valor: '["Panificados","Quesos y Lácteos"]' },
+    { clave: 'banner_titulo', valor: 'Texto del panel' }, { clave: 'direccion', valor: 'Dirección de prueba 15' },
+    { clave: 'destacados_catalogo', valor: '["777"]' },
+  ] });
+  await esperarCatalogo(pagina);
+  assert.strictEqual(await pagina.locator('#banner-titulo').innerText(), 'Texto del panel');
+  assert.match(decodeURIComponent(await pagina.locator('#como-llegar').getAttribute('href')), /Dirección de prueba 15/);
+  assert.strictEqual(await pagina.locator('#destacados-pista article').first().getAttribute('data-id'), '105');
+  await pagina.locator('#alternar-destacados').click();
+  assert.strictEqual(await pagina.locator('#destacados-titulo').textContent(), 'Recomendados por Marcial');
+  assert.strictEqual(await pagina.locator('#destacados-pista article').count(), 1);
+  assert.strictEqual(await pagina.locator('#destacados-pista article').first().getAttribute('data-id'), '777');
+  await pagina.locator('#alternar-destacados').click();
+  await pagina.getByRole('button', { name: 'Pizzería' }).click();
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
+  await pagina.reload();
+  await pagina.locator('#grilla .pieza[data-id="777"]').waitFor();
+  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 1);
+  await pagina.locator('#salir-rubro').click();
+  await pagina.locator('#categorias-fotos summary').click();
+  await pagina.getByRole('button', { name: 'Quesos y Lácteos' }).click();
+  assert.strictEqual(await pagina.locator('#filtro-categoria').inputValue(), 'Quesos y Lácteos');
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
+  await pagina.locator('header .marca').click();
+  assert.ok(await pagina.locator('#inicio').isVisible());
+  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 4);
+  assert.deepStrictEqual(errores, []);
+});
+
+caso('El precio principal, la unidad agregada y el orden por precio coinciden', async (nav, base) => {
+  const extra = { ...filasSupabase()[0], id: '888', sku: 'P888', nombre: 'Pan suelto', precio: 3600,
+    solo_caja: false, unidades_caja: 10 };
+  const { pagina } = await abrir(nav, base, { extra: [extra], ruta: '/index.html?buscar=pan' });
+  await esperarCatalogo(pagina);
+  await pagina.locator('#orden').selectOption('precio-asc');
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Pan suelto', 'Pan de campo']);
+  const porCaja = pagina.locator('#grilla [data-id="105"]');
+  assert.match(await porCaja.locator('.pieza-precio').innerText(), /32\.480/);
+  assert.match(await porCaja.locator('.pieza-unit').innerText(), /1\.624 por unidad/);
+  await pagina.locator('#grilla [data-id="888"] .pieza-nombre').click();
+  assert.match(await pagina.locator('#ficha-precio').innerText(), /3\.600[\s\S]*por unidad[\s\S]*36\.000/);
 });
 
 // ── Ejecucion ──────────────────────────────────────────────────────────
