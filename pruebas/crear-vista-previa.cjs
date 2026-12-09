@@ -30,8 +30,7 @@ guardar('assets/js/app.js', app);
 let html = aislar(leer('index.html'))
   .replace('Pedido listo en WhatsApp', 'Vista previa del pedido')
   .replace('>Enviar por WhatsApp</a>', '>Probar envío por WhatsApp</a>')
-  .replace('<header class="barra">', '<aside class="aviso-demo">Vista previa · Los pedidos son de prueba</aside>\n<header class="barra">')
-  .replace('</head>', '<style>.aviso-demo{padding:4px 12px;text-align:center;background:var(--m-prueba-fondo);color:var(--m-prueba-tinta);font:700 12px var(--datos)}</style>\n</head>');
+  .replace('<div class="pedido-verificacion"', '<p class="pedido-codigo-ayuda">Vista previa · Este pedido es de prueba.</p><div class="pedido-verificacion"');
 guardar('index.html', html);
 guardar('mensaje-demo.html', `<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedido de prueba · Marcial</title>
 <link rel="stylesheet" href="assets/marca/tokens.css">

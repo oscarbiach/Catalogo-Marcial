@@ -2,6 +2,8 @@
 
 9 de diciembre de 2026. Propuesta preparada en la rama local `integracion/catalogo-diciembre`, a partir de la versión que atendía a los clientes ese día. La vista previa lee el catálogo público y simula la salida a WhatsApp.
 
+**Revisión visual posterior.** A pedido de Marcial, «Cómo comprar» pasó debajo del banner y los destacados van a continuación. La guía de 16 segundos mencionada en la auditoría correspondía a la primera versión. El video definitivo se incorpora con `VIDEO_COMO_COMPRAR` en `docs/config.js`. Hasta entonces la sección muestra los tres pasos en texto. En el celular se reemplazó la barra inferior por un acceso al pedido con productos y una burbuja de WhatsApp. Las preguntas y el contacto están al pie.
+
 ## Qué se publicó el 8 de diciembre
 
 Los dos commits cambiaron la portada, las imágenes de inicio, los estilos, el precio que se destaca en las tarjetas y el flujo de envío o retiro. Su alcance en Git fue el sitio público en `docs/`. Las diferencias revisadas no incluyen ediciones a productos, a la sincronización de precios, a SQL ni a Apps Script. El historial identifica la cuenta que publicó, pero no permite identificar al operador. [Cambios publicados](https://github.com/oscarbiach/Catalogo-Marcial/compare/ccb2b13...db437d3)

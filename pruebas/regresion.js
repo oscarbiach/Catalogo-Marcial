@@ -549,7 +549,7 @@ caso('Portada: dirección y título del panel, rubros, categorías con acentos y
   await pagina.getByRole('button', { name: 'Quesos y Lácteos' }).click();
   assert.strictEqual(await pagina.locator('#filtro-categoria').inputValue(), 'Quesos y Lácteos');
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
-  await pagina.locator('header .marca').click();
+  await pagina.locator('.marca-pie').click();
   assert.ok(await pagina.locator('#inicio').isVisible());
   assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 4);
   assert.deepStrictEqual(errores, []);
@@ -567,6 +567,29 @@ caso('El precio principal, la unidad agregada y el orden por precio coinciden', 
   assert.match(await porCaja.locator('.pieza-unit').innerText(), /1\.624 por unidad/);
   await pagina.locator('#grilla [data-id="888"] .pieza-nombre').click();
   assert.match(await pagina.locator('#ficha-precio').innerText(), /3\.600[\s\S]*por unidad[\s\S]*36\.000/);
+});
+
+caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido desde destacados', async (nav, base) => {
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  try {
+    const { pagina, errores } = await abrir(nav, base, { contexto: ctx });
+    await esperarCatalogo(pagina);
+    assert.equal(await pagina.locator('body > header, #barra-inferior, #assistant-open').count(), 0);
+    assert.equal(await pagina.locator('#inicio + #como-comprar + #catalogo-destacados').count(), 1);
+    assert.ok(await pagina.locator('#inicio #ver-lista').isVisible());
+    assert.ok(await pagina.locator('#video-compra').isHidden());
+    assert.equal(await pagina.locator('#video-compra').getAttribute('src'), null);
+    await pagina.locator('#como-comprar a').click();
+    assert.ok(pagina.url().endsWith('#preguntas-frecuentes'));
+    assert.equal(await pagina.locator('#whatsapp-flotante').getAttribute('href'), await pagina.locator('#pie-whatsapp').getAttribute('href'));
+    await pagina.locator('#destacados-pista [data-accion="sumar"]').first().click();
+    // Volvemos a la portada para que la barra de herramientas del catálogo quede fuera de pantalla.
+    await pagina.evaluate(() => window.scrollTo(0, 0));
+    await pagina.locator('#nav-pedido').click();
+    assert.ok(await pagina.locator('#pedido').isVisible());
+    assert.ok(await pagina.locator('#whatsapp-flotante').isHidden());
+    assert.deepStrictEqual(errores, []);
+  } finally { await ctx.close(); }
 });
 
 // ── Ejecucion ──────────────────────────────────────────────────────────

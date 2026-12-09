@@ -1,6 +1,6 @@
 /* El catálogo conserva los tokens, las tarjetas y la barra de la identidad Marcial. */
 .contenedor { max-width: var(--ancho); margin-inline: auto; padding: 22px 24px; }
-.contenedor h2, .asistente h2 {
+.contenedor h2 {
   margin: 0; color: var(--tinta); font: 800 clamp(21px, 2.5vw, 32px)/1.15 var(--display);
   letter-spacing: -.045em;
 }
@@ -15,6 +15,7 @@
   background: linear-gradient(90deg, var(--m-marino-900) 32%, transparent 83%);
 }
 .portada-cuerpo { max-width: 59%; padding: clamp(24px, 3.1vw, 42px); }
+.portada-marca { display: block; margin-bottom: 16px; }
 .portada h1 { margin: 14px 0 10px; font: 800 clamp(36px, 5.15vw, 70px)/1 var(--display); letter-spacing: -.055em; text-wrap: balance; }
 .portada p { max-width: 37ch; margin: 0; color: var(--m-azul-100); line-height: 1.5; }
 .atencion { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; }
@@ -23,11 +24,13 @@
 .portada-acciones { display: flex; align-items: center; gap: 20px; margin-top: 20px; }
 .portada-acciones a { color: inherit; font-weight: 750; font-size: 14px; text-underline-offset: 4px; }
 .portada-acciones .accion-catalogo { display: inline-flex; gap: 18px; padding: 12px 17px; background: var(--m-prueba-fondo); color: var(--m-marino-900); border-radius: var(--r-chico); text-decoration: none; }
+.portada-acciones #ver-lista { padding: 11px 15px; border: 1px solid var(--m-sobre-marino-2); border-radius: var(--r-chico); text-decoration: none; }
+.portada-acciones #ver-lista:hover { border-color: currentColor; }
 .portada a:focus-visible { outline-color: var(--m-prueba-fondo); }
 .negocios { padding-bottom: 4px; }
 .rubros, .controles-pista { display: flex; flex-wrap: wrap; gap: 8px; }
 .rubros { margin-top: 12px; }
-.rubros button, .controles-pista button, #salir-rubro, .asistente button, .pedido-envio-aviso button {
+.rubros button, .controles-pista button, #salir-rubro, .pedido-envio-aviso button {
   font: 700 14px var(--datos); color: var(--marca); background: var(--losa);
   border: 1px solid var(--borde); border-radius: var(--m-r-pill); padding: 9px 14px; cursor: pointer;
 }
@@ -43,7 +46,9 @@
 }
 .destacados .dest-foto img { width: 90%; height: 100%; max-height: 100%; min-height: 0; aspect-ratio: auto; margin: 0; object-fit: contain; object-position: center; }
 .entrada { padding-block: 12px 4px; }
-.entrada a, .preguntas summary, .asistente a, #como-llegar, #pedido-consulta { color: var(--marca); font-weight: 700; text-underline-offset: 4px; }
+.guia a, .ayuda-contacto, .preguntas summary, #como-llegar, #pedido-consulta { color: var(--marca); font-weight: 700; text-underline-offset: 4px; }
+.guia a, .ayuda-contacto { font-size: 14px; }
+.ayuda-contacto { display: inline-block; margin-top: 14px; }
 #catalogo-filtros, #como-comprar, #preguntas-frecuentes, #contacto, #ubicacion { scroll-margin-top: 76px; }
 #categorias-fotos { margin-block: 10px; }
 #categorias-fotos summary, .preguntas summary { cursor: pointer; font-size: 15px; }
@@ -53,22 +58,41 @@
 .precio-unidad-etiqueta, .precio-aclaracion, .ficha-precio small { display: block; color: var(--tinta-2); font: 650 12px/1.35 var(--datos); }
 .pieza .pieza-precios { min-width: 0; }
 .pieza .pieza-unit { white-space: normal; }
-.guia { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 32px; border-top: 1px solid var(--linea); }
-.guia ol { padding-left: 1.4em; line-height: 1.6; }
-.guia li + li { margin-top: 6px; }
-.guia video { width: 100%; aspect-ratio: 16/9; border-radius: var(--r-medio); background: var(--m-marino-900); }
+.pasos-compra { list-style: none; counter-reset: paso; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.pasos-compra li { counter-increment: paso; position: relative; padding: 12px 12px 12px 49px; border-left: 2px solid var(--m-prueba-fondo); background: var(--losa); border-radius: var(--r-chico); }
+.pasos-compra li::before { content: counter(paso); position: absolute; left: 13px; top: 12px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; background: var(--m-marino-800); color: var(--m-sobre-marino); font-size: 13px; font-weight: 750; }
+.pasos-compra strong, .pasos-compra span { display: block; }
+.pasos-compra span { margin-top: 4px; color: var(--tinta-2); font-size: 14px; line-height: 1.45; }
+.guia video { display: block; width: min(100%, 760px); aspect-ratio: 16/9; margin: 18px auto 0; border-radius: var(--r-medio); background: var(--m-marino-900); }
 .preguntas { padding-block: 22px 36px; }
 .preguntas details { padding: 13px 0; border-bottom: 1px solid var(--linea); }
 .preguntas p, .contacto-retiro { max-width: 65ch; line-height: 1.6; }
 .contacto-retiro { text-align: center; margin: 0 auto; }
 #ubicacion { width: min(100%, 650px); }
 #mapa-retiro { width: 100%; height: 185px; border: 1px solid var(--linea); border-radius: var(--r-medio); margin-block: 8px; }
-.abrir-ayuda { position: fixed; bottom: 18px; right: 20px; display: flex; align-items: center; gap: 5px; z-index: 8; padding: 5px 12px 5px 5px; border: 1px solid var(--borde); border-radius: var(--m-r-pill); background: var(--losa); color: var(--tinta); box-shadow: var(--flota-2); font: 700 13px var(--datos); cursor: pointer; }
-.abrir-ayuda img { border-radius: 50%; object-fit: contain; }
-body:has(#pedido:not([hidden]), #ficha:not([hidden])) .abrir-ayuda { visibility: hidden; }
-.asistente { width: min(400px, calc(100% - 32px)); border: 1px solid var(--borde); border-radius: var(--r-medio); padding: 24px; background: var(--losa); color: var(--tinta); }
-.asistente::backdrop { background: color-mix(in srgb, var(--m-marino-950) 65%, transparent); }
-.asistente a { display: block; padding: 12px 0; }
+.herramientas-pedido { max-width: var(--ancho); margin: auto; padding: 9px 24px; display: flex; align-items: center; gap: 12px; }
+.buscador-productos { position: relative; flex: 1; min-width: 0; }
+.herramientas-pedido .carrito, .pedido-a-mano {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 44px;
+  padding: 0 14px; border-radius: var(--m-r-pill); background: var(--marca); color: var(--marca-tinta); font: 700 14px var(--datos); cursor: pointer;
+}
+.whatsapp-flotante, .pedido-a-mano { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 34; box-shadow: var(--flota-3); }
+.whatsapp-flotante { right: 16px; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: #107840; color: white; }
+.whatsapp-flotante svg { width: 29px; height: 29px; fill: currentColor; }
+.pedido-a-mano { left: 16px; border: 1px solid var(--borde); }
+.pedido-a-mano .ico { width: 18px; height: 18px; }
+.pedido-a-mano.en-catalogo,
+#pedido:not([hidden]) ~ :is(.pedido-a-mano, .whatsapp-flotante),
+#ficha:not([hidden]) ~ :is(.pedido-a-mano, .whatsapp-flotante) { display: none; }
+.rail, .rail-categoria { top: 0; }
+.pieza { background: var(--losa); border: 1px solid var(--borde); border-radius: 15px; padding: 12px; gap: 9px; box-shadow: var(--flota-1); }
+.pieza .pieza-losa, .destacados .dest-foto { background: radial-gradient(ellipse at 50% 36%, var(--losa-2), color-mix(in srgb, var(--losa) 58%, var(--m-azul-300))); }
+.pieza .pieza-losa { display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: center; overflow: hidden; border-radius: 9px; }
+.pieza .pieza-losa img { width: 88%; height: 82%; min-height: 0; margin: 0; aspect-ratio: auto; object-position: center; }
+.pieza .pieza-losa:not(.sin-foto)::before { bottom: 11%; }
+.pieza .pieza-pie { align-items: center; gap: 8px; }
+.pieza .pieza-precio { font-size: clamp(15px,1.6vw,19px); }
+.pieza .precio-unidad-etiqueta, .dest .precio-unidad-etiqueta { display: table; margin: 3px 0; padding: 2px 6px; border-radius: 5px; background: var(--losa-2); color: var(--tinta-2); }
 .pedido-entrega { min-width: 0; margin: 4px 0 8px; padding: 10px; border: 1px solid var(--borde); border-radius: var(--r-chico); background: var(--losa); }
 /* Un solo desplazamiento mantiene accesibles las líneas y la confirmación,
    incluso cuando se despliega el aviso de envío o el teclado del teléfono. */
@@ -94,7 +118,18 @@ body:has(#pedido:not([hidden]), #ficha:not([hidden])) .abrir-ayuda { visibility:
   .rubros { flex-wrap: nowrap; overflow-x: auto; padding: 3px 2px 7px; }
   .rubros button { flex-shrink: 0; }
   .destacados .dest-foto { height: 92px; }
-  .guia { grid-template-columns: 1fr; gap: 8px; }
-  .abrir-ayuda { right: 10px; bottom: calc(69px + env(safe-area-inset-bottom)); }
+  .pasos-compra { grid-template-columns: 1fr; gap: 6px; }
+  .pasos-compra li { padding-block: 8px; }
+  .pasos-compra li::before { top: 9px; }
+  .pasos-compra span { margin-top: 1px; font-size: 13px; }
+  .herramientas-pedido { padding-inline: 12px; gap: 8px; }
+  .herramientas-pedido .carrito { font-size: 12px; padding-inline: 11px; }
+  .pieza { padding: 8px; }
+  .pieza .pieza-pie { flex: 1; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 7px; }
+  .pieza .pieza-mando .mas, .pieza .pieza-mando .pieza-paso { width: 100%; min-height: 44px; }
+  .pieza .pieza-mando .mas { display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .pieza .pieza-mando .mas:not(:disabled)::after { content: 'Sumar'; font-size: 12px; font-weight: 750; }
+  .pieza .pieza-mando .pieza-paso { justify-content: space-between; }
+  .pieza .pieza-paso .paso-btn { width: 36px; height: 44px; }
   .pedido-envio-aviso button { font-size: 12px; }
 }

@@ -44,7 +44,7 @@ export function configurarInicio(config, enlaceContacto, atencion) {
   } else {
     mapa.removeAttribute('src');
   }
-  for (const id of ['assistant-whatsapp', 'pedido-consulta']) {
+  for (const id of ['whatsapp-flotante', 'pedido-consulta']) {
     const enlace = porId(id);
     enlace.hidden = !enlaceContacto;
     if (enlaceContacto) enlace.href = enlaceContacto;
@@ -63,17 +63,10 @@ export function iniciarPortada(quietud) {
   document.addEventListener('visibilitychange', programarHora);
   programarHora();
 
-  const ayuda = porId('assistant-dialog');
-  porId('assistant-open').addEventListener('click', () => ayuda.showModal());
-  porId('assistant-close').addEventListener('click', () => ayuda.close());
-  ayuda.querySelectorAll('a[href^="#"]').forEach(enlace => {
-    enlace.addEventListener('click', () => {
-      ayuda.close();
-      const destino = porId(enlace.hash.slice(1));
-      if (destino instanceof HTMLDetailsElement) destino.open = true;
-      if (destino) destino.focus({ preventScroll: true });
-    });
-  });
+  const carrito = porId('carrito');
+  new IntersectionObserver(([entrada]) => {
+    porId('nav-pedido').classList.toggle('en-catalogo', entrada.isIntersecting);
+  }).observe(carrito);
 
   const pista = porId('destacados-pista');
   function desplazar(direccion) {

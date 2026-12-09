@@ -13,10 +13,10 @@ window.CATALOGO_CONFIG = {
   // Ejemplo: 'https://script.google.com/macros/s/AKfy.../exec'
   API: 'https://script.google.com/macros/s/AKfycbzgSbKJJOA_dcsaAILAVCjDZFdNyE4w5IKIiZIDeXW7jRwqsujEw-9p9BRzzv71CjCraA/exec',
 
-  // Enlace al PDF con la lista completa. Con esto cargado, el boton de la
-  // portada pasa a decir "Ver lista de precios" y abre el PDF en otra pestania.
-  // Vacio: el boton sigue llevando al catalogo. Es un enlace de Drive con
-  // acceso "cualquiera con el enlace"; el PDF no debe incluir costos.
+  // Video final de la guía. Acepta una ruta del sitio o una URL directa al video.
+  VIDEO_COMO_COMPRAR: '',
+
+  // Lista pública que abre «Ver lista de precios» desde la portada.
   LISTA_PDF: 'https://drive.google.com/file/d/14-p_lETa106qwpU9Laeomd9Cw8iyOF5i/view',
 
   // --- Supabase (la base nueva) -----------------------------------------
