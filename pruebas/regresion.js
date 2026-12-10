@@ -659,6 +659,20 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
     assert.equal(await guia.getAttribute('src'), 'assets/img/guia.mp4?v=2');
     assert.ok(await guia.evaluate(v => !v.controls && v.playsInline && !v.autoplay));
     assert.ok(await pagina.getByRole('button', { name: 'Reproducir guía de compra' }).isVisible());
+    // La portada anterior tenía un segundo botón amarillo dibujado debajo del subtítulo.
+    const tienePlayDibujado = await guia.evaluate(async video => {
+      const foto = new Image();
+      foto.src = video.poster;
+      await foto.decode();
+      const lienzo = document.createElement('canvas');
+      lienzo.width = 192;
+      lienzo.height = 108;
+      const ctx = lienzo.getContext('2d');
+      ctx.drawImage(foto, 0, 0, 192, 108);
+      const franjaInferior = ctx.getImageData(0, 85, 192, 23).data;
+      return franjaInferior.some((rojo, i) => i % 4 === 0 && rojo > 200 && franjaInferior[i + 1] > 145 && franjaInferior[i + 2] < 120);
+    });
+    assert.equal(tienePlayDibujado, false, 'El único botón de reproducción debe ser el del reproductor');
     await pagina.locator('#como-comprar a').click();
     assert.ok(pagina.url().endsWith('#preguntas-frecuentes'));
     assert.equal(await pagina.locator('#whatsapp-flotante').getAttribute('href'), await pagina.locator('#pie-whatsapp').getAttribute('href'));
