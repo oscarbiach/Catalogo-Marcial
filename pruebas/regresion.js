@@ -74,7 +74,7 @@ async function abrir(navegador, base, opciones) {
   const o = Object.assign({ supabase: 'ok', registro: null, storage: null, demoraSupabase: 0, sincronizadoEn: null, extra: [], ruta: '/index.html' }, opciones);
   const contexto = o.contexto || await navegador.newContext({ serviceWorkers: 'block' });
   const registros = [];
-  await contexto.route(/drive\.google\.com|googleusercontent|wa\.me|whatsapp/, (r) => r.fulfill({ status: 204, body: '' }));
+  await contexto.route(/(?:drive|maps)\.google\.com|googleusercontent|wa\.me|whatsapp/, (r) => r.fulfill({ status: 204, body: '' }));
   await contexto.route(SB + '/rest/v1/**', async (r) => {
     const url = r.request().url();
     if (url.includes('/rpc/registrar_pedido')) {
@@ -86,7 +86,7 @@ async function abrir(navegador, base, opciones) {
     if (o.supabase === 'caido') return r.fulfill({ status: 503, body: 'caido' });
     if (o.supabase === 'colgado') return; // nunca responde
     if (o.demoraSupabase) await new Promise((x) => setTimeout(x, o.demoraSupabase));
-    const cuerpo = url.includes('/productos') ? filasSupabase().concat(o.extra) : configSupabase(o.sincronizadoEn);
+    const cuerpo = url.includes('/productos') ? filasSupabase().concat(o.extra) : configSupabase(o.sincronizadoEn).concat(o.config || []);
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) });
   });
   await contexto.route(/script\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o.appsScript || APPS_SCRIPT) }));
@@ -100,7 +100,7 @@ async function abrir(navegador, base, opciones) {
   const pagina = await contexto.newPage();
   const errores = [];
   pagina.on('pageerror', (e) => errores.push(e.message));
-  await pagina.goto(base + o.ruta);
+  await pagina.goto(base + o.ruta, { waitUntil: 'domcontentloaded' });
   return { pagina, contexto, registros, errores };
 }
 
@@ -149,6 +149,29 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
   }
 });
 
+caso('El aceite y el KALIS Golden muestran sus fotos en destacados cuando Drive falla', async (nav, base) => {
+  const fotos = [
+    ['5', '1F9cGQOEuMJZ4G1bZ2R_trcRV2C3_wwPG', 'aceite-girasol-5l.png'],
+    ['211', '1Hojk8uT01pqQ-ebYw8W28UPLy7MloENm', 'kalis-liso-golden-10cm.png'],
+  ];
+  const contexto = await nav.newContext({ serviceWorkers: 'block' });
+  try {
+    await contexto.route('https://lh3.googleusercontent.com/**', r => r.abort());
+    await contexto.route('https://drive.google.com/uc?**', r => r.abort());
+    const extra = fotos.map(([id, foto]) => ({ ...filasSupabase()[0], id, imagenes: [foto] }));
+    const { pagina } = await abrir(nav, base, { contexto, extra });
+    for (const [id, , archivo] of fotos) {
+      const img = pagina.locator('#destacados-pista [data-id="' + id + '"] img');
+      await img.scrollIntoViewIfNeeded();
+      await pagina.waitForFunction(({ id, archivo }) => {
+        const imagen = document.querySelector('#destacados-pista [data-id="' + id + '"] img');
+        return imagen.currentSrc.endsWith('/assets/img/productos/' + archivo) &&
+          imagen.naturalWidth === 933 && imagen.naturalHeight === 1400;
+      }, { id, archivo });
+    }
+  } finally { await contexto.close(); }
+});
+
 caso('H01 Supabase: el 105 se pide por caja de 20 y el subtotal es de la caja', async (nav, base) => {
   const { pagina, errores } = await abrir(nav, base);
   await esperarCatalogo(pagina);
@@ -160,14 +183,14 @@ caso('H01 Supabase: el 105 se pide por caja de 20 y el subtotal es de la caja', 
 });
 
 caso('La busqueda queda en la URL y sobrevive una recarga', async (nav, base) => {
-  const { pagina } = await abrir(nav, base, { ruta: '/index.html?buscar=panceta' });
+  const { pagina } = await abrir(nav, base, { ruta: '/index.html?buscar=pan' });
   await esperarCatalogo(pagina);
-  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'panceta');
-  assert.ok(await pagina.locator('#grilla .pieza').count() > 0);
+  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'pan');
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Pan de campo']);
   await pagina.reload();
   await esperarCatalogo(pagina);
-  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'panceta');
-  assert.match(pagina.url(), /[?&]buscar=panceta/);
+  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'pan');
+  assert.match(pagina.url(), /[?&]buscar=pan/);
 });
 
 caso('H01 Respaldo sin reglas conocidas: modo consulta, sin carrito y con aviso', async (nav, base) => {
@@ -211,6 +234,7 @@ caso('H02 Enviar: registra con p_ref, muestra "registrado" y reenviar no cambia 
   await esperarCatalogo(pagina);
   await sumar(pagina, '300', 2);
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   const href = await pagina.locator('#pedido-enviar').getAttribute('href');
   assert.match(decodeURIComponent(href), /Ref: [0-9A-F]{8}/);
   await pagina.locator('#pedido-enviar').click();
@@ -237,6 +261,7 @@ caso('H02 Registro rechazado (HTTP 400) se informa, no se presenta como exito', 
   await esperarCatalogo(pagina);
   await sumar(pagina, '300');
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.locator('#pedido-enviar').click();
   await pagina.locator('#enviado-registro.alerta').waitFor();
   assert.match(await pagina.locator('#enviado-registro').innerText(), /ya no estan disponibles/);
@@ -265,6 +290,7 @@ caso('H03 Con Turnstile activo: el pedido va a la Edge Function con el token', a
   await esperarCatalogo(pagina);
   await sumar(pagina, '300', 2);
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.waitForFunction(() => window.turnstile);
   await pagina.waitForTimeout(100);
   await pagina.locator('#pedido-enviar').click();
@@ -320,6 +346,7 @@ caso('H12 Nota de 300 caracteres de emojis: el enlace no pasa el limite', async 
   await esperarCatalogo(pagina);
   await sumar(pagina, '300');
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.locator('#pedido-nombre').fill('\u{1F600}'.repeat(200));
   await pagina.locator('#pedido-nota').fill('\u{1F600}'.repeat(200));
   const href = await pagina.locator('#pedido-enviar').getAttribute('href');
@@ -345,8 +372,13 @@ caso('PWA Sin conexion: la segunda visita abre con el catalogo guardado', async 
   await esperarCatalogo(pagina);
   await pagina.evaluate(() => navigator.serviceWorker.ready);
   // La cascara quedo guardada: index, CSS, JS y fuente.
-  const guardados = await pagina.evaluate(async () => (await (await caches.open('catalogo-cascara-v1')).keys()).map((r) => r.url));
-  for (const parte of ['index.html', 'app.js', 'contrato.js', 'pedido.js', 'styles.css', 'config.js', 'manrope-latin-var.woff2']) {
+  await pagina.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const guardados = await pagina.evaluate(async () => {
+    const claves = (await caches.keys()).filter(k => k.startsWith('catalogo-cascara-'));
+    const archivos = await Promise.all(claves.map(async k => (await caches.open(k)).keys()));
+    return archivos.flat().map(r => r.url);
+  });
+  for (const parte of ['index.html', 'app.js', 'contrato.js', 'pedido.js', 'inicio.js', 'atencion.js', 'styles.css', 'config.js', 'manrope-latin-var.woff2']) {
     assert.ok(guardados.some((u) => u.includes(parte)), 'falta en la cache: ' + parte);
   }
   await contexto.setOffline(true);
@@ -373,15 +405,26 @@ caso('H18 Filtro elegido sobre la cache se conserva al llegar el catalogo fresco
   await contexto.close();
 });
 
-caso('Filtros: tres listas (categoria, marca, orden) y sin menu de rubros', async (nav, base) => {
-  const { pagina, errores } = await abrir(nav, base);
+caso('Filtros: las tarjetas por categoría y los selectores usan las mismas categorías', async (nav, base) => {
+  const extra = ['Aceites', 'Carnes', 'Congelados'].map((categoria, i) => ({
+    ...filasSupabase()[0], id: String(801+i), categoria,
+  }));
+  const { pagina, errores } = await abrir(nav, base, {extra});
   await esperarCatalogo(pagina);
   assert.strictEqual(await pagina.locator('.rail select:visible').count(), 3);
-  assert.strictEqual(await pagina.locator('#abrir-rubros, #rubros, #chips, .wasap').count(), 0);
+  assert.strictEqual(await pagina.locator('#rubros, [data-rubro]').count(), 0);
+  const tarjetas = pagina.locator('#accesos-categorias button');
+  const opciones = await pagina.locator('#filtro-categoria option:not([value=""])').allTextContents();
+  assert.deepStrictEqual((await tarjetas.allTextContents()).sort(), opciones.sort());
+  assert.equal(await pagina.locator('#accesos-categorias button:visible').count(), 5);
+  await pagina.getByRole('button', {name: 'Ver todas', exact: true}).click();
+  assert.equal(await pagina.locator('#accesos-categorias button:visible').count(), 6);
+  await pagina.getByRole('button', {name: 'Ver menos', exact: true}).click();
+  assert.equal(await pagina.locator('#accesos-categorias button:visible').count(), 5);
   await pagina.locator('#filtro-categoria').selectOption('Mayonesas y Aderezos');
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza').evaluateAll((els) => els.map((e) => e.dataset.id)), ['300']);
   await pagina.locator('#filtro-categoria').selectOption('');
-  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 3);
+  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 6);
   assert.deepStrictEqual(errores, []);
 });
 
@@ -431,6 +474,7 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   await pagina.keyboard.press('Escape');
   await sumar(pagina, '401'); await sumar(pagina, '300', 2);
   await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
   await pagina.locator('#pedido-nombre').fill('Elos');
   // Carrito: casilla en las dos pancetas, marcada solo en la de Bosio; el subtotal suma el 15 %
   assert.strictEqual(await pagina.locator('#pedido-lineas [data-accion="feteado"]').count(), 2);
@@ -441,8 +485,9 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   const lineas = t.split('\n');
   assert.match(lineas[0], /^\*Pedido - Marcial\*$/);
   assert.match(lineas[1], /^Ref: [0-9A-F]{8}$/);
-  assert.strictEqual(lineas[2], 'Cliente: Elos');
-  assert.strictEqual(lineas[3], '');
+  assert.strictEqual(lineas[2], 'Modalidad: Retiro');
+  assert.strictEqual(lineas[3], 'Cliente: Elos');
+  assert.strictEqual(lineas[4], '');
   assert.ok(!/^\d+\. /m.test(t), 'sin numerar: ' + t);
   assert.match(t, /Panceta ahumada - Bosio \(BOS-004\)\n   1 kg - \$\s?26\.927,25\n   Feteada \(\+15%\)/);
   assert.match(t, /Panceta Ahumada - Klein \(KLE-003\)\n   1 kg - \$\s?14\.287\n   Sin fetear/);
@@ -460,6 +505,167 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
   assert.deepStrictEqual(registros[0].p_items.map((i) => i.id).sort(), ['300', '400', '401']);
   assert.deepStrictEqual(errores, []);
+});
+
+caso('Entrega: umbral en pesos, descuento, retiro sin mínimo y misma modalidad en registro y WhatsApp', async (nav, base) => {
+  const { pagina, registros, errores } = await abrir(nav, base, {
+    storage: { catalogo_pedido_v1: '{"300":99}' },
+    config: [{ clave: 'direccion', valor: 'Dirección de prueba 15' }],
+  });
+  await esperarCatalogo(pagina);
+  await pagina.locator('#carrito').click();
+  const enviar = pagina.locator('#pedido-enviar');
+  assert.strictEqual(await enviar.getAttribute('href'), null);
+  assert.match(await pagina.locator('#pedido-entrega-info').innerText(), /Elegí envío o retiro/);
+  await pagina.getByRole('radio', { name: 'Envío' }).check();
+  assert.match(await pagina.locator('#pedido-envio-faltante').innerText(), /500/);
+  assert.strictEqual(await pagina.locator('#pedido-copiar').isDisabled(), true);
+  await pagina.locator('#pedido-lineas [data-accion="sumar"]').click(); // 100 × $500
+  assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Modalidad: Envío/);
+  await pagina.locator('#pedido-codigo').fill('CYBERMARCIAL');
+  assert.strictEqual(await enviar.getAttribute('href'), null);
+  assert.match(await pagina.locator('#pedido-envio-faltante').innerText(), /5\.000/);
+  await pagina.locator('#pedido-elegir-retiro').click();
+  assert.match(await pagina.locator('#pedido-entrega-info').innerText(), /Dirección de prueba 15.*sábados de 9:00 a 13:00/);
+  assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Total con descuento:.*45\.000/);
+  await pagina.locator('#pedido-codigo').fill('ARC1');
+  await pagina.locator('#pedido-nota').fill('Reservar para mañana');
+  assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Referido por Angel/);
+  await enviar.click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.strictEqual(registros[0].p_nota, 'Modalidad: Retiro\nCodigo informado: ARC1\nReservar para mañana');
+  assert.deepStrictEqual(errores, []);
+});
+
+caso('Entrega: un precio faltante, monedas distintas o precios ocultos requieren cotización', async (nav, base) => {
+  for (const variante of ['sin-precio', 'otra-moneda', 'ocultos']) {
+    const extra = { ...filasSupabase()[2], id: '999', precio: variante === 'sin-precio' ? null : 60000, moneda: variante === 'otra-moneda' ? 'USD' : 'ARS' };
+    const { pagina, contexto, registros } = await abrir(nav, base, {
+      extra: [extra], config: variante === 'ocultos' ? [{ clave: 'mostrar_precios', valor: 'no' }] : [],
+      storage: { catalogo_pedido_v1: '{"300":101,"999":1}', catalogo_modalidad_v1: 'envio' },
+    });
+    await esperarCatalogo(pagina);
+    await pagina.locator('#carrito').click();
+    assert.strictEqual(await pagina.locator('#pedido-enviar').getAttribute('href'), null, variante);
+    assert.match(await pagina.locator('#pedido-envio-faltante').innerText(), /cotizar/);
+    assert.strictEqual(await pagina.locator('#pedido-consulta').isVisible(), true);
+    assert.strictEqual(await pagina.locator('#pedido-copiar').isDisabled(), true);
+    await pagina.locator('#pedido-elegir-retiro').click();
+    assert.match(await pagina.locator('#pedido-enviar').getAttribute('href'), /wa\.me/);
+    assert.strictEqual(registros.length, 0);
+    await contexto.close();
+  }
+});
+
+caso('Portada: dirección y título, categorías con acentos, enlaces anteriores y ranking', async (nav, base) => {
+  const queso = { ...filasSupabase()[1], id: '777', nombre: 'Queso especial', categoria: 'Quesos y Lácteos', rubros: ['Pizzeria'] };
+  const { pagina, errores } = await abrir(nav, base, { extra: [queso], config: [
+    { clave: '_categorias', valor: '["Panificados","Quesos y Lácteos"]' },
+    { clave: 'banner_titulo', valor: 'Texto del panel' }, { clave: 'direccion', valor: 'Dirección de prueba 15' },
+    { clave: 'destacados_catalogo', valor: '["777"]' },
+  ] });
+  await esperarCatalogo(pagina);
+  assert.strictEqual(await pagina.locator('#banner-titulo').innerText(), 'Texto del panel');
+  assert.match(decodeURIComponent(await pagina.locator('#como-llegar').getAttribute('href')), /Dirección de prueba 15/);
+  assert.strictEqual(await pagina.locator('#destacados-pista article').first().getAttribute('data-id'), '105');
+  assert.strictEqual(await pagina.locator('#destacados-titulo').textContent(), 'Los más pedidos del catálogo');
+  assert.strictEqual(await pagina.locator('#destacados button').filter({hasText:'Ver recomendados por Marcial'}).count(), 0);
+  await pagina.goto(base + '/index.html?rubro=' + encodeURIComponent('Pizzería'));
+  await pagina.locator('#grilla .pieza[data-id="777"]').waitFor();
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
+  await pagina.reload();
+  await pagina.locator('#grilla .pieza[data-id="777"]').waitFor();
+  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 1);
+  await pagina.locator('#ver-todo').click();
+  assert.equal(await pagina.locator('#catalogo-destacados + section#categorias-fotos + #catalogo-filtros').count(), 1);
+  await pagina.getByRole('button', { name: 'Quesos y Lácteos' }).click();
+  assert.strictEqual(await pagina.locator('#filtro-categoria').inputValue(), 'Quesos y Lácteos');
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
+  await pagina.locator('.marca-pie').click();
+  assert.ok(await pagina.locator('#inicio').isVisible());
+  assert.strictEqual(await pagina.locator('#grilla .pieza').count(), 4);
+  assert.deepStrictEqual(errores, []);
+});
+
+caso('El precio principal, la unidad agregada y el orden por precio coinciden', async (nav, base) => {
+  const extra = { ...filasSupabase()[0], id: '888', sku: 'P888', nombre: 'Pan suelto', precio: 3600,
+    solo_caja: false, unidades_caja: 10 };
+  const { pagina } = await abrir(nav, base, { extra: [extra], ruta: '/index.html?buscar=pan' });
+  await esperarCatalogo(pagina);
+  await pagina.locator('#orden').selectOption('precio-asc');
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Pan suelto', 'Pan de campo']);
+  const porCaja = pagina.locator('#grilla [data-id="105"]');
+  assert.match(await porCaja.locator('.pieza-precio').innerText(), /32\.480/);
+  assert.match(await porCaja.locator('.pieza-unit').innerText(), /1\.624 por unidad/);
+  await pagina.locator('#grilla [data-id="888"] .pieza-nombre').click();
+  assert.match(await pagina.locator('#ficha-precio').innerText(), /3\.600[\s\S]*por unidad[\s\S]*36\.000/);
+});
+
+caso('Cerrar y abrir el catálogo conserva el filtro y el pedido, y una recarga vuelve a mostrarlo', async (nav, base) => {
+  const { pagina, errores } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  const cerrar = pagina.getByRole('button', {name:'Cerrar catálogo'});
+  const abrirLista = pagina.getByRole('button', {name:'Abrir catálogo'});
+  const resultados = pagina.locator('#catalogo-resultados');
+  assert.ok(await resultados.isVisible());
+  await pagina.locator('#filtro-categoria').selectOption('Panificados');
+  await sumar(pagina, '105');
+  await cerrar.click();
+  assert.ok(await resultados.isHidden());
+  assert.equal(await abrirLista.getAttribute('aria-expanded'), 'false');
+  assert.ok(await pagina.locator('#preguntas-frecuentes').isVisible());
+  await abrirLista.press('Enter');
+  assert.equal(await pagina.locator('#filtro-categoria').inputValue(), 'Panificados');
+  assert.equal(await pagina.locator('#carrito-cuenta').textContent(), '1');
+  await cerrar.click();
+  await pagina.reload();
+  await esperarCatalogo(pagina);
+  assert.equal(await cerrar.getAttribute('aria-expanded'), 'true');
+  await cerrar.click();
+  await pagina.getByRole('link', {name:'Ver catálogo'}).click();
+  assert.ok(await resultados.isVisible());
+  await cerrar.click();
+  await pagina.getByRole('button', {name:'Panificados', exact:true}).click();
+  assert.ok(await resultados.isVisible());
+  await cerrar.click();
+  await pagina.locator('#buscar').fill('pan');
+  await pagina.locator('#grilla .pieza').first().waitFor();
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Pan de campo']);
+  assert.deepStrictEqual(errores, []);
+});
+
+caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido desde destacados', async (nav, base) => {
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  try {
+    const { pagina, errores } = await abrir(nav, base, { contexto: ctx });
+    await esperarCatalogo(pagina);
+    assert.equal(await pagina.locator('body > header.barra + #inicio').count(), 1);
+    assert.ok(await pagina.locator('.barra .marca').isVisible());
+    assert.equal(await pagina.locator('.barra nav, .barra ul, .marcial-ticker, .preview-nav, #barra-inferior, #assistant-open').count(), 0);
+    await pagina.locator('#abrir-buscar').click();
+    await pagina.locator('#buscar').fill('pan');
+    await pagina.waitForURL('**/*?buscar=pan');
+    assert.match(await pagina.locator('#grilla').innerText(), /pan/i);
+    await pagina.locator('#cerrar-buscar').click();
+    assert.equal(await pagina.locator('#abrir-buscar').getAttribute('aria-expanded'), 'false');
+    assert.equal(await pagina.locator('#buscar').inputValue(), '');
+    await pagina.locator('#inicio').waitFor({ state: 'visible' });
+    assert.equal(await pagina.locator('#inicio + #como-comprar + #catalogo-destacados').count(), 1);
+    assert.ok(await pagina.locator('#inicio #ver-lista').isVisible());
+    assert.ok(await pagina.locator('#video-compra').isHidden());
+    assert.equal(await pagina.locator('#video-compra').getAttribute('src'), null);
+    await pagina.locator('#como-comprar a').click();
+    assert.ok(pagina.url().endsWith('#preguntas-frecuentes'));
+    assert.equal(await pagina.locator('#whatsapp-flotante').getAttribute('href'), await pagina.locator('#pie-whatsapp').getAttribute('href'));
+    await pagina.locator('#destacados-pista [data-accion="sumar"]').first().click();
+    // El acceso al pedido también funciona desde la portada.
+    await pagina.evaluate(() => window.scrollTo(0, 0));
+    assert.equal(await pagina.locator('.barra [aria-controls="pedido"]').count(), 0);
+    await pagina.locator('#carrito').click();
+    assert.ok(await pagina.locator('#pedido').isVisible());
+    assert.ok(await pagina.locator('#whatsapp-flotante').isHidden());
+    assert.deepStrictEqual(errores, []);
+  } finally { await ctx.close(); }
 });
 
 // ── Ejecucion ──────────────────────────────────────────────────────────

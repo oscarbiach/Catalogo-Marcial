@@ -81,10 +81,12 @@ export function seCuentaPorCaja(p) {
  */
 export function totalPedido(lineas) {
   var moneda = lineas.length ? lineas[0].producto.moneda : 'ARS';
-  var mezcla = lineas.some(function (l) { return l.producto.moneda !== moneda; });
-  if (mezcla) return { total: null, moneda: moneda };
+  var incompleto = lineas.some(function (l) {
+    return l.producto.moneda !== moneda || !Number.isFinite(l.subtotal);
+  });
+  if (incompleto) return { total: null, moneda: moneda };
   return {
-    total: redondear2(lineas.reduce(function (suma, l) { return suma + (l.subtotal || 0); }, 0)),
+    total: redondear2(lineas.reduce(function (suma, l) { return suma + l.subtotal; }, 0)),
     moneda: moneda,
   };
 }
