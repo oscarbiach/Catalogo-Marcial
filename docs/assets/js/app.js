@@ -120,7 +120,14 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=s0';
   }
 
+  // Drive sigue siendo la fuente principal para reflejar cambios hechos al mismo archivo.
+  var RESPALDOS_DE_FOTOS = {
+    '1F9cGQOEuMJZ4G1bZ2R_trcRV2C3_wwPG': 'assets/img/productos/aceite-girasol-5l.png',
+    '1Hojk8uT01pqQ-ebYw8W28UPLy7MloENm': 'assets/img/productos/kalis-liso-golden-10cm.png'
+  };
+
   function urlImagenAlterna(fileId) {
+    if (Object.hasOwn(RESPALDOS_DE_FOTOS, fileId)) return RESPALDOS_DE_FOTOS[fileId];
     return 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(fileId);
   }
 

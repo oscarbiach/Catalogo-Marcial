@@ -149,6 +149,29 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
   }
 });
 
+caso('El aceite y el KALIS Golden muestran sus fotos en destacados cuando Drive falla', async (nav, base) => {
+  const fotos = [
+    ['5', '1F9cGQOEuMJZ4G1bZ2R_trcRV2C3_wwPG', 'aceite-girasol-5l.png'],
+    ['211', '1Hojk8uT01pqQ-ebYw8W28UPLy7MloENm', 'kalis-liso-golden-10cm.png'],
+  ];
+  const contexto = await nav.newContext({ serviceWorkers: 'block' });
+  try {
+    await contexto.route('https://lh3.googleusercontent.com/**', r => r.abort());
+    await contexto.route('https://drive.google.com/uc?**', r => r.abort());
+    const extra = fotos.map(([id, foto]) => ({ ...filasSupabase()[0], id, imagenes: [foto] }));
+    const { pagina } = await abrir(nav, base, { contexto, extra });
+    for (const [id, , archivo] of fotos) {
+      const img = pagina.locator('#destacados-pista [data-id="' + id + '"] img');
+      await img.scrollIntoViewIfNeeded();
+      await pagina.waitForFunction(({ id, archivo }) => {
+        const imagen = document.querySelector('#destacados-pista [data-id="' + id + '"] img');
+        return imagen.currentSrc.endsWith('/assets/img/productos/' + archivo) &&
+          imagen.naturalWidth === 933 && imagen.naturalHeight === 1400;
+      }, { id, archivo });
+    }
+  } finally { await contexto.close(); }
+});
+
 caso('H01 Supabase: el 105 se pide por caja de 20 y el subtotal es de la caja', async (nav, base) => {
   const { pagina, errores } = await abrir(nav, base);
   await esperarCatalogo(pagina);
