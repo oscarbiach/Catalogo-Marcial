@@ -1984,10 +1984,6 @@ import {
   }
 
   function guardarPedido() {
-    if (!Object.keys(estado.pedido).length) {
-      modalidadPedido = '';
-      try { localStorage.removeItem(CLAVE_MODALIDAD); } catch (err) { /* sin almacenamiento */ }
-    }
     // El feteado solo vale para lo que sigue en el pedido.
     Object.keys(estado.feteado).forEach(function (id) { if (!estado.pedido[id]) delete estado.feteado[id]; });
     try {
@@ -2034,7 +2030,6 @@ import {
   function recuperarPedido() {
     estado.pedido = leerPedido();
     estado.feteado = leerFeteado();
-    modalidadPedido = leerModalidad();
     estado.refPedido = leerRef();
     var enviado = null;
     try { enviado = parseInt(localStorage.getItem(CLAVE_ENVIADO) || '', 10); } catch (err) { /* */ }
@@ -2353,11 +2348,10 @@ import {
    * Solo lee: no escribe, asi dos pestanias no se rebotan eventos.
    */
   window.addEventListener('storage', function (evento) {
-    if (evento.key !== null && [CLAVE_PEDIDO, CLAVE_ENVIADO, CLAVE_REF, CLAVE_FETEADO, CLAVE_MODALIDAD].indexOf(evento.key) === -1) return;
+    if (evento.key !== null && [CLAVE_PEDIDO, CLAVE_ENVIADO, CLAVE_REF, CLAVE_FETEADO].indexOf(evento.key) === -1) return;
     var antes = Object.keys(estado.pedido);
     estado.pedido = leerPedido();
     estado.feteado = leerFeteado();
-    modalidadPedido = leerModalidad();
     estado.refPedido = leerRef();
     var enviado = null;
     try { enviado = parseInt(localStorage.getItem(CLAVE_ENVIADO) || '', 10); } catch (err) { /* */ }
@@ -2392,8 +2386,6 @@ import {
     // y, en la panceta, siempre si va feteada o no.
     var partes = ['*Pedido - ' + (config.negocio_nombre || 'Catalogo') + '*', 'Ref: ' + refCorta(refDelPedido())];
     // [AUDITORIA H12] Mismo recorte que la base (300 caracteres).
-    if (modalidadPedido === 'envio') partes.push('Modalidad: Envío');
-    if (modalidadPedido === 'retiro') partes.push('Modalidad: Retiro en Marcial Candioti 2957');
     var cliente = datosCliente();
     if (!sinCliente) {
       if (cliente.nombre) partes.push('Cliente: ' + cliente.nombre);
@@ -2476,81 +2468,11 @@ import {
     return { texto: texto, recortado: true };
   }
 
-
-  var MINIMO_ENVIO = 50000;
-  var CLAVE_MODALIDAD = 'catalogo_modalidad_v1';
-  var modalidadPedido = '';
-
-  function leerModalidad() {
-    if (!Object.keys(estado.pedido).length) return '';
-    try {
-      var valor = localStorage.getItem(CLAVE_MODALIDAD);
-      return valor === 'envio' || valor === 'retiro' ? valor : '';
-    } catch (err) {
-      return '';
-    }
-  }
-
-  function totalDisponibleParaEnvio(lineas) {
-    var beneficio = beneficioDelPedido(lineas);
-    var importe = beneficio && beneficio.tipo === 'descuento' ? beneficio : totalPedido(lineas);
-    return importe.moneda === 'ARS' && mostrarPrecios() ? importe.total : null;
-  }
-
-  function estadoEntrega(lineas) {
-    var total = totalDisponibleParaEnvio(lineas);
-    var faltante = total !== null && total < MINIMO_ENVIO ? redondear2(MINIMO_ENVIO - total) : 0;
-    return { faltante: faltante, permitido: !!modalidadPedido && (modalidadPedido !== 'envio' || !faltante) };
-  }
-
-  function actualizarEntrega(lineas) {
-    var entrega = estadoEntrega(lineas);
-    $('pedido-entrega').querySelectorAll('input').forEach(function (radio) {
-      radio.checked = radio.value === modalidadPedido;
-    });
-    var info = 'Envío gratis desde $50.000. Retiro sin mínimo.';
-    if (modalidadPedido === 'retiro') info = 'Retirá en Marcial Candioti 2957, de 8:30 a 17:00 h.';
-    if (modalidadPedido === 'envio' && totalDisponibleParaEnvio(lineas) === null) {
-      info = 'Envío gratis desde $50.000. Te confirmamos el importe por WhatsApp.';
-    }
-    $('pedido-entrega-info').textContent = info;
-    var mostrarAviso = lineas.length && modalidadPedido === 'envio' && entrega.faltante > 0;
-    $('pedido-envio-aviso').hidden = !mostrarAviso;
-    if (mostrarAviso) {
-      $('pedido-envio-faltante').textContent = 'Te faltan ' + formatearPrecio(entrega.faltante, 'ARS') +
-        ' para el envío. Podés retirar sin mínimo o sumar productos.';
-    }
-    $('pedido-enviar').setAttribute('aria-disabled', String(!entrega.permitido));
-    return entrega.permitido;
-  }
-
-  function elegirModalidad(valor) {
-    if (modalidadPedido !== valor) {
-      modalidadPedido = valor;
-      renovarRef();
-      try { localStorage.setItem(CLAVE_MODALIDAD, valor); } catch (err) { /* vale para esta visita */ }
-    }
-    prepararEnvio(lineasDelPedido());
-  }
-
-  $('pedido-entrega').addEventListener('change', function (evento) {
-    if (evento.target.name === 'modalidad-pedido') elegirModalidad(evento.target.value);
-  });
-  $('pedido-elegir-retiro').addEventListener('click', function () {
-    elegirModalidad('retiro');
-    $('pedido-entrega').querySelector('[value="retiro"]').focus();
-  });
-  $('pedido-seguir-comprando').addEventListener('click', function () {
-    cerrarPedido();
-    $('catalogo-titulo').focus({ preventScroll: true });
-    $('catalogo-filtros').scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
-  });
-
   function prepararEnvio(lineas) {
     var config = (estado.datos && estado.datos.config) || {};
     var boton = $('pedido-enviar');
 
-    if (!actualizarEntrega(lineas) || !config.whatsapp || !lineas.length) {
+    if (!config.whatsapp || !lineas.length) {
       boton.href = '#';
       $('pedido-largo').hidden = true;
       return;
@@ -2612,10 +2534,7 @@ import {
 
   $('pedido-enviar').addEventListener('click', function (evento) {
     var lineas = lineasDelPedido();
-    if (!lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) {
-      evento.preventDefault();
-      return;
-    }
+    if (!lineas.length || !pedidosActivos()) { evento.preventDefault(); return; }
 
     // El href ya lleva esta misma referencia (prepararEnvio -> textoDelPedido).
     var ref = refDelPedido();

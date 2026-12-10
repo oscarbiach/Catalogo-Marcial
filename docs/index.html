@@ -53,7 +53,7 @@
   } catch (e) { /* sin localStorage: manda la preferencia del sistema */ }
 })();
 </script>
-<link rel="stylesheet" href="assets/css/inicio.css?v=2">
+<link rel="stylesheet" href="assets/css/inicio.css?v=1">
 </head>
 <body>
 
@@ -329,19 +329,6 @@
 
     <div class="pedido-pie" id="pedido-pie" hidden>
       <div class="pedido-total" id="pedido-total"></div>
-      <fieldset class="pedido-entrega" id="pedido-entrega">
-        <legend>¿Cómo lo querés recibir?</legend>
-        <div class="pedido-modalidades">
-          <label><input type="radio" name="modalidad-pedido" value="envio"> <span>Envío</span></label>
-          <label><input type="radio" name="modalidad-pedido" value="retiro"> <span>Retiro</span></label>
-        </div>
-        <p class="pedido-entrega-info" id="pedido-entrega-info">Envío gratis desde $50.000. Retiro sin mínimo.</p>
-        <div class="pedido-envio-aviso" id="pedido-envio-aviso" hidden>
-          <p id="pedido-envio-faltante" role="status"></p>
-          <button type="button" id="pedido-elegir-retiro">Elegir retiro</button>
-          <button type="button" id="pedido-seguir-comprando">Sumar productos</button>
-        </div>
-      </fieldset>
 
       <input id="pedido-nombre" class="campo" autocomplete="organization" maxlength="300" placeholder="Tu nombre o comercio">
       <input id="pedido-nota" class="campo" maxlength="300" placeholder="Aclaraciones (opcional)">
@@ -416,6 +403,6 @@
 }
 </script>
 <script src="config.js?v=47"></script>
-<script type="module" src="assets/js/app.js?v=61"></script>
+<script type="module" src="assets/js/app.js?v=60"></script>
 </body>
 </html>
