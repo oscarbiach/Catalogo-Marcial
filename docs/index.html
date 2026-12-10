@@ -53,18 +53,12 @@
   } catch (e) { /* sin localStorage: manda la preferencia del sistema */ }
 })();
 </script>
-<link rel="stylesheet" href="assets/css/inicio.css?v=2">
+<link rel="stylesheet" href="assets/css/inicio.css?v=66">
 </head>
 <body>
 
 
-<aside class="marcial-ticker" aria-label="Anuncios de Marcial">
-  <div class="ticker-window" id="ticker-window">
-    <div class="ticker-track" aria-hidden="true"><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul><ul><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul></div>
-    <ul class="ticker-summary"><li>Pedí por WhatsApp, coordiná el pago y <strong>recibí o retirá</strong></li><li>Envío gratis <strong>desde $50.000</strong></li><li>Envíos <strong>de lunes a sábado</strong></li><li>Retirá en <strong>Marcial Candioti 2957</strong></li></ul>
-  </div>
-  <button class="ticker-toggle" type="button" aria-controls="ticker-window" aria-label="Pausar anuncios de marcial" aria-pressed="false"><span aria-hidden="true">Ⅱ</span></button>
-</aside><a class="saltar" href="#catalogo">Saltar al catalogo</a>
+<a class="saltar" href="#catalogo">Saltar al catálogo</a>
 
 <!-- ===================== Barra superior ===================== -->
 <header class="barra">
@@ -89,11 +83,6 @@
 
   <a class="boton-fantasma" id="cta-whatsapp" hidden target="_blank" rel="noopener">Consultar</a>
 
-  <button class="carrito" id="carrito" type="button" hidden aria-label="Ver mi pedido" aria-expanded="false" aria-controls="pedido">
-    <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-shopping-cart"/></svg>
-    <span class="carrito-cuenta" id="carrito-cuenta" hidden>0</span>
-  </button>
-
   <!-- Visible solo con el modo oscuro habilitado (meta catalogo-modo-oscuro) -->
   <button class="tema" id="tema" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro" hidden>
     <span class="tema-pista"><span class="tema-bola"></span></span>
@@ -102,49 +91,62 @@
 
 <!-- ===================== Portada ===================== -->
 
-<nav class="preview-nav" aria-label="Navegación">
-  <a href="#como-comprar">Cómo comprar</a>
-  <a id="menu-preguntas" href="#preguntas-frecuentes">Preguntas frecuentes</a>
-  <a href="#ubicacion">Ubicación</a>
-  <a href="#contacto">Contacto</a>
-</nav>
-<section class="preview-hero" id="inicio" aria-labelledby="preview-title">
-  <div class="preview-hero-copy">
-    <p class="preview-location">Santa Fe</p>
-    <h1 id="preview-title">Alimentos para tu negocio</h1>
-    <p class="preview-intro">Quesos, fiambres, panificados y productos de almacén.</p>
-  </div>
-  <div class="preview-art" aria-hidden="true">
-    <img class="photo-panceta" src="assets/img/inicio/panceta.webp" alt="">
-    <img class="photo-cheddar" src="assets/img/inicio/cheddar.webp" alt="">
-    <img class="photo-pan" src="assets/img/inicio/pan.webp" alt="">
-  </div>
-  <div class="preview-links">
-    <a class="preview-primary" href="#catalogo-filtros">Ver catálogo <span aria-hidden="true">→</span></a>
-    <a class="preview-secondary" id="ver-lista" href="#catalogo-filtros"><span id="ver-lista-txt">Ver lista de precios</span></a>
+<section class="portada" id="inicio" aria-labelledby="banner-titulo">
+  <img class="portada-foto" src="assets/img/reparto.webp" alt="" fetchpriority="high">
+  <div class="portada-cuerpo">
+    <div class="atencion" id="atencion"><span id="estado-retiro">Horarios de retiro</span> <span id="detalle-retiro"></span></div>
+    <h1 id="banner-titulo" tabindex="-1">Tu pedido, en camino</h1>
+    <p>Somos una distribuidora de alimentos de Santa Fe. Abastecemos comercios, cocinas y hogares de la zona.</p>
+    <div class="portada-acciones">
+      <a class="accion-catalogo" href="#catalogo-filtros">Ver catálogo <span aria-hidden="true">→</span></a>
+      <a id="ver-lista" hidden><span id="ver-lista-txt">Ver lista de precios</span></a>
+    </div>
   </div>
 </section>
-<section class="preview-section" id="como-comprar" aria-labelledby="comprar-titulo">
-  <div class="preview-buy" data-reveal>
+<section class="contenedor guia panel-inicio" id="como-comprar" aria-labelledby="comprar-titulo">
+  <div class="cabecera-seccion">
     <h2 id="comprar-titulo">Cómo comprar</h2>
-    <ol>
-      <li><b><span class="paso-numero">1</span> Elegí tus productos</b></li>
-      <li><b><span class="paso-numero">2</span> Revisá tu pedido</b></li>
-      <li><b><span class="paso-numero">3</span> Envialo por WhatsApp</b></li>
-    </ol>
-    <p class="preview-buy-note">Te confirmamos disponibilidad y total por WhatsApp. <a href="#contacto">Entrega, retiro y pago</a></p>
+    <a class="ayuda-pedido" href="#preguntas-frecuentes"><span aria-hidden="true">?</span>Ayuda con tu pedido</a>
+  </div>
+  <ol class="pasos-compra">
+    <li><strong>Elegí tus productos</strong><span>Buscá por nombre o elegí una categoría.</span></li>
+    <li><strong>Revisá tu pedido</strong><span>Ajustá las cantidades y elegí envío o retiro.</span></li>
+    <li><strong>Enviá por WhatsApp</strong><span>Mandanos el detalle y coordinamos el pago y la entrega.</span></li>
+  </ol>
+  <video id="video-compra" controls playsinline preload="none" aria-label="Cómo hacer un pedido en Marcial" hidden></video>
+</section>
+<section class="contenedor" id="catalogo-destacados" aria-labelledby="destacados-titulo">
+  <div id="destacados" class="destacados panel-inicio" hidden>
+    <div class="cabecera-seccion">
+      <h2 id="destacados-titulo">Los más pedidos</h2>
+      <div class="controles-pista" id="dest-acciones" hidden>
+        <button id="dest-anterior" type="button" aria-label="Productos anteriores" aria-controls="destacados-pista">←</button>
+        <button id="dest-siguiente" type="button" aria-label="Productos siguientes" aria-controls="destacados-pista">→</button>
+      </div>
+    </div>
+    <div class="destacados-pista" id="destacados-pista"></div>
   </div>
 </section>
-<section class="preview-section preview-categories" id="catalogo-filtros" aria-labelledby="catalogo-titulo" data-reveal>
-  <div class="preview-heading"><h2 id="catalogo-titulo" tabindex="-1">Catálogo</h2></div>
-  <div class="preview-category-heading">
-    <h3 id="categorias-titulo">Comprá por categoría</h3>
-    <button class="preview-all" type="button" data-category="">Ver todas <span aria-hidden="true">→</span></button>
+<section class="contenedor" id="categorias-fotos" aria-labelledby="categorias-titulo" hidden>
+  <div class="cabecera-seccion">
+    <h2 id="categorias-titulo">Comprá por categoría</h2>
+    <button type="button" class="enlace" id="ver-categorias" aria-expanded="false" aria-controls="accesos-categorias" hidden>Ver todas</button>
   </div>
-  <div class="preview-category-grid"><button class="preview-category" type="button" data-category="Quesos y Lacteos"><img src="assets/img/inicio/queso.webp" alt=""><span>Quesos y lácteos</span><span class="category-arrow" aria-hidden="true">→</span></button><button class="preview-category" type="button" data-category="Fiambres y Embutidos"><img src="assets/img/inicio/salame.webp" alt=""><span>Fiambres y embutidos</span><span class="category-arrow" aria-hidden="true">→</span></button><button class="preview-category" type="button" data-category="Panificados"><img src="assets/img/inicio/pan-categoria.webp" alt=""><span>Panificados</span><span class="category-arrow" aria-hidden="true">→</span></button><button class="preview-category" type="button" data-category="Mayonesas y Aderezos"><img src="assets/img/inicio/aderezos.webp" alt=""><span>Aderezos</span><span class="category-arrow" aria-hidden="true">→</span></button><button class="preview-category" type="button" data-category="Congelados"><img src="assets/img/inicio/congelados.webp" alt=""><span>Congelados</span><span class="category-arrow" aria-hidden="true">→</span></button></div>
+  <div id="accesos-categorias" class="categorias-fotos"></div>
 </section>
+<section class="contenedor entrada" id="catalogo-filtros" aria-labelledby="catalogo-titulo">
+  <div class="cabecera-seccion">
+    <h2 id="catalogo-titulo" tabindex="-1">Catálogo completo</h2>
+    <button type="button" class="alternar-catalogo" id="alternar-catalogo" aria-expanded="true" aria-controls="catalogo-resultados">
+      <span>Cerrar catálogo</span><svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-chevron-down"/></svg>
+    </button>
+  </div>
+  <button type="button" id="ver-todo" hidden>Ver todo el catálogo</button>
+</section>
+
 <!-- ===================== Filtros ===================== -->
-<div class="catalogo-resultados"><nav id="catalogo-controles" class="rail" aria-label="Filtros del catalogo">
+<div class="catalogo-resultados" id="catalogo-resultados">
+<nav id="catalogo-controles" class="rail" aria-label="Filtros del catalogo">
   <!-- En el celular la categoria queda fija arriba al bajar; marca y orden se
        van con el scroll. -->
   <div class="rail-categoria">
@@ -167,18 +169,6 @@
 
 <!-- ===================== Catalogo ===================== -->
 <main id="catalogo">
-  <div class="preview-section preview-featured" id="catalogo-destacados">
-    <section id="destacados" class="destacados" aria-labelledby="destacados-titulo" hidden>
-      <div class="preview-heading">
-        <h2 id="destacados-titulo">Productos destacados</h2>
-        <div class="featured-actions">
-          <a href="#grilla">Ir a la lista ↓</a>
-          <button id="destacados-pausa" type="button" aria-label="Pausar carrusel de destacados" aria-pressed="false" aria-controls="destacados-pista"><span aria-hidden="true">Ⅱ</span></button>
-        </div>
-      </div>
-      <div class="destacados-pista" id="destacados-pista"></div>
-    </section>
-  </div>
   <p class="alerta aviso-datos" id="aviso-datos" role="status" hidden></p>
   <div class="grilla" id="grilla" aria-live="polite"></div>
 
@@ -194,28 +184,26 @@
 </main></div>
 
 <!-- ===================== Pie: contacto ===================== -->
-<section class="preview-section faq-at-end" aria-label="Ayuda sobre pedidos">
-  <details class="preview-faq" id="preguntas-frecuentes">
-    <summary>Preguntas frecuentes</summary>
-    <div class="preview-faq-body">
-      <div class="preview-faq-list"><details><summary>¿Cómo hago un pedido?</summary><p>Sumá los productos al carrito, revisá las cantidades en «Pedido» y tocá «Enviar por WhatsApp». Mandanos el mensaje que se abre para que podamos confirmarte el pedido.</p></details><details><summary>¿Qué días y a qué zonas hacen envíos?</summary><p>Hacemos envíos gratis de lunes a sábado para compras desde $50.000 a Santa Fe, Colastiné, Rincón, Arroyo Leyes, Santo Tomé y Sauce Viejo.</p></details><details><summary>¿Dónde retiro mi pedido?</summary><p>Retirá en Marcial Candioti 2957, Santa Fe, de 8:30 a 17:00 h.</p></details><details><summary>¿Cómo puedo pagar?</summary><p>Podés pagar por transferencia o en efectivo.</p></details><details><summary>¿Hay un pedido mínimo?</summary><p>Para retirar no hay mínimo de compra. Los envíos son gratis a partir de $50.000 de compra.</p></details><details><summary>¿Cómo se calcula el total de los productos al peso?</summary><p>El carrito muestra un total estimado. Confirmamos el importe con el peso final y el precio por kilo.</p></details></div>
-      <p class="preview-faq-contact"><a href="#contacto">¿Tenés otra consulta? Escribinos</a></p>
-    </div>
-  </details>
+<section class="contenedor preguntas" id="preguntas-frecuentes" tabindex="-1">
+  <h2>Ayuda con tu pedido</h2>
+  <details><summary>¿Cómo hago un pedido?</summary><p>Sumá los productos, abrí «Mi pedido» y elegí envío o retiro. Al tocar «Enviar por WhatsApp» se abre el mensaje para que lo revises y nos lo mandes.</p></details>
+  <details><summary>¿A qué zonas hacen envíos?</summary><p data-condicion="envios"></p></details>
+  <details><summary>¿Hay un mínimo de compra?</summary><p data-condicion="minimo"></p></details>
+  <details><summary>¿Dónde y cuándo puedo retirar?</summary><p data-condicion="retiro"></p></details>
+  <details><summary>¿Cómo puedo pagar?</summary><p data-condicion="pagos"></p></details>
+  <details><summary>¿Cómo se calcula el total de los productos al peso?</summary><p>El carrito muestra un estimado. Confirmamos el importe con el peso final y el precio por kilo.</p></details>
+  <a class="ayuda-contacto" href="#contacto">Ver ubicación y contacto ↓</a>
 </section>
-<footer class="pie preview-contacto" id="contacto">
+<footer class="pie" id="contacto" tabindex="-1">
+  <a href="#inicio" class="marca-pie" aria-label="Volver al inicio">
   <img class="pie-logo logo-claro" src="assets/marca/logo/logo-horizontal.svg" alt="Marcial Distribuidora" width="186" height="34">
   <img class="pie-logo logo-oscuro" src="assets/marca/logo/logo-horizontal-blanco.svg" alt="" aria-hidden="true" width="186" height="34">
-  <h2 class="pie-titulo">Entrega, retiro y contacto</h2>
-  <p class="preview-contact-help"><strong>Envío gratis desde $50.000</strong> · De lunes a sábado.</p>
-  <p class="preview-contact-help">Santa Fe, Colastiné, Rincón, Arroyo Leyes, Santo Tomé y Sauce Viejo.</p>
-  <p class="preview-contact-help"><strong>Medios de pago:</strong> transferencia o efectivo.</p>
-  <div class="preview-map" id="ubicacion">
-    <h3>Ubicación y retiro</h3>
-    <p class="preview-contact-help"><strong>Marcial Candioti 2957, Santa Fe</strong> · De 8:30 a 17:00 h · Sin mínimo de compra.</p>
-    <iframe title="Mapa de retiro de Distribuidora Marcial en Santa Fe" loading="lazy" allowfullscreen
-      src="https://maps.google.com/maps?q=Marcial%20Candioti%202957%2C%20Santa%20Fe%2C%20Argentina&amp;z=16&amp;output=embed"></iframe>
-    <a href="https://www.google.com/maps/search/?api=1&amp;query=Marcial%20Candioti%202957%2C%20Santa%20Fe%2C%20Argentina" target="_blank" rel="noopener">Cómo llegar en Google Maps <span aria-hidden="true">↗</span></a>
+  </a>
+  <h2 class="pie-titulo">Dónde encontrarnos</h2>
+  <p class="contacto-retiro" data-condicion="retiro"></p>
+  <div id="ubicacion" tabindex="-1" hidden>
+    <iframe id="mapa-retiro" title="Ubicación de Distribuidora Marcial" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <a id="como-llegar" target="_blank" rel="noopener">Cómo llegar en Google Maps ↗</a>
   </div>
   <!-- El numero es el boton: abre WhatsApp con un saludo -->
   <a class="pie-whatsapp" id="pie-whatsapp" hidden target="_blank" rel="noopener">
@@ -231,33 +219,6 @@
   <ul class="pie-contacto" id="pie-contacto"></ul>
   <p class="pie-nota" id="pie-nota"></p>
 </footer>
-<div class="marcial-assistant">
-  <button class="assistant-launcher" id="assistant-open" type="button" aria-haspopup="dialog" aria-controls="assistant-dialog">
-    <span class="assistant-avatar" aria-hidden="true"><img src="assets/img/inicio/mascota.webp" alt=""></span><span>Ayuda</span>
-  </button>
-  <dialog class="assistant-dialog" id="assistant-dialog" aria-labelledby="assistant-title">
-    <div class="assistant-header">
-      <span class="assistant-avatar" aria-hidden="true"><img src="assets/img/inicio/mascota.webp" alt=""></span>
-      <h2 id="assistant-title">Asistente Marcial</h2>
-      <button id="assistant-close" type="button" aria-label="Cerrar asistente" autofocus>×</button>
-    </div>
-    <div class="assistant-content">
-      <p id="assistant-message" aria-live="polite">¡Hola! ¿En qué te puedo ayudar?</p>
-      <div class="assistant-options" aria-label="Consultas rápidas">
-        <button type="button" data-answer="pedido" aria-pressed="false">Hacer un pedido</button>
-        <button type="button" data-answer="envios" aria-pressed="false">Consultar envíos</button>
-        <button type="button" data-answer="retiro" aria-pressed="false">Retirar mi pedido</button>
-      </div>
-      <div class="assistant-links">
-        <a id="assistant-detail" href="#preguntas-frecuentes">Ver preguntas frecuentes</a>
-        <a id="assistant-whatsapp" target="_blank" rel="noopener" hidden>Hablar por WhatsApp ↗</a>
-      </div>
-    </div>
-  </dialog>
-</div><a class="marcial-whatsapp" id="marcial-whatsapp" hidden target="_blank" rel="noopener" aria-label="Consultar a Marcial por WhatsApp"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <path d="M16.04 3.2c-7.1 0-12.86 5.76-12.86 12.86 0 2.27.6 4.48 1.73 6.44L3.1 29.1l6.78-1.77a12.8 12.8 0 0 0 6.16 1.57h.01c7.09 0 12.85-5.76 12.85-12.85 0-3.44-1.34-6.66-3.77-9.09a12.76 12.76 0 0 0-9.09-3.76Zm0 23.13h-.01c-1.9 0-3.76-.51-5.39-1.48l-.38-.23-4.02 1.05 1.07-3.92-.25-.4a10.66 10.66 0 0 1-1.63-5.69c0-5.9 4.8-10.69 10.69-10.69 2.86 0 5.54 1.11 7.56 3.13a10.62 10.62 0 0 1 3.13 7.57c0 5.9-4.8 10.69-10.69 10.69Z"/>
-      <path d="M21.9 18.7c-.32-.16-1.9-.94-2.19-1.04-.3-.11-.51-.16-.72.16-.21.32-.83 1.04-1.02 1.25-.19.21-.37.24-.69.08-.32-.16-1.36-.5-2.58-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.5.14-.66.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55l-.61-.01c-.21 0-.56.08-.85.4-.29.32-1.11 1.09-1.11 2.65 0 1.57 1.14 3.08 1.3 3.29.16.21 2.25 3.43 5.45 4.81.76.33 1.36.53 1.82.67.77.25 1.46.21 2.01.13.61-.09 1.9-.78 2.16-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/>
-    </svg></a>
 
 <!-- ===================== Ficha de producto ===================== -->
 <div class="velo" id="ficha-velo" hidden></div>
@@ -335,9 +296,10 @@
           <label><input type="radio" name="modalidad-pedido" value="envio"> <span>Envío</span></label>
           <label><input type="radio" name="modalidad-pedido" value="retiro"> <span>Retiro</span></label>
         </div>
-        <p class="pedido-entrega-info" id="pedido-entrega-info">Envío gratis desde $50.000. Retiro sin mínimo.</p>
+        <p class="pedido-entrega-info" id="pedido-entrega-info" aria-live="polite">Elegí envío o retiro para continuar.</p>
         <div class="pedido-envio-aviso" id="pedido-envio-aviso" hidden>
           <p id="pedido-envio-faltante" role="status"></p>
+          <a id="pedido-consulta" target="_blank" rel="noopener" hidden>Consultar por WhatsApp</a>
           <button type="button" id="pedido-elegir-retiro">Elegir retiro</button>
           <button type="button" id="pedido-seguir-comprando">Sumar productos</button>
         </div>
@@ -384,23 +346,14 @@
   </div>
 </section>
 
-<!-- Barra inferior del celular. El pedido vive aca; el contacto esta en el
-     pie de la pagina (#contacto). -->
-<nav class="barra-inferior" id="barra-inferior" aria-label="Secciones">
-  <a class="bi-item activo" href="#inicio" data-seccion="inicio">
-    <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-house"/></svg>
-    <span>Inicio</span>
-  </a>
-  <a class="bi-item" href="#catalogo-filtros" data-seccion="catalogo">
-    <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-package"/></svg>
-    <span>Catálogo</span>
-  </a>
-  <button class="bi-item" id="nav-pedido" type="button" hidden aria-expanded="false" aria-controls="pedido">
-    <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-shopping-cart"/></svg>
-    <span>Pedido</span>
-    <span class="bi-cuenta" id="nav-cuenta" hidden>0</span>
-  </button>
-</nav>
+<a id="whatsapp-flotante" class="whatsapp-flotante" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp" hidden><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path d="M16.04 3.2c-7.1 0-12.86 5.76-12.86 12.86 0 2.27.6 4.48 1.73 6.44L3.1 29.1l6.78-1.77a12.8 12.8 0 0 0 6.16 1.57h.01c7.09 0 12.85-5.76 12.85-12.85 0-3.44-1.34-6.66-3.77-9.09a12.76 12.76 0 0 0-9.09-3.76Zm0 23.13h-.01c-1.9 0-3.76-.51-5.39-1.48l-.38-.23-4.02 1.05 1.07-3.92-.25-.4a10.66 10.66 0 0 1-1.63-5.69c0-5.9 4.8-10.69 10.69-10.69 2.86 0 5.54 1.11 7.56 3.13a10.62 10.62 0 0 1 3.13 7.57c0 5.9-4.8 10.69-10.69 10.69Z"/>
+      <path d="M21.9 18.7c-.32-.16-1.9-.94-2.19-1.04-.3-.11-.51-.16-.72.16-.21.32-.83 1.04-1.02 1.25-.19.21-.37.24-.69.08-.32-.16-1.36-.5-2.58-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.5.14-.66.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55l-.61-.01c-.21 0-.56.08-.85.4-.29.32-1.11 1.09-1.11 2.65 0 1.57 1.14 3.08 1.3 3.29.16.21 2.25 3.43 5.45 4.81.76.33 1.36.53 1.82.67.77.25 1.46.21 2.01.13.61-.09 1.9-.78 2.16-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/>
+    </svg></a>
+<button class="pedido-a-mano" id="carrito" type="button" hidden aria-expanded="false" aria-controls="pedido">
+  <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-shopping-cart"/></svg>
+  Mi pedido <span id="carrito-cuenta">0</span>
+</button>
 
 <div class="nota" id="aviso" hidden></div>
 
@@ -410,12 +363,14 @@
 <script type="importmap">
 {
   "imports": {
-    "./assets/js/contrato.js": "./assets/js/contrato.js?v=48",
-    "./assets/js/pedido.js": "./assets/js/pedido.js?v=48"
+    "./assets/js/contrato.js": "./assets/js/contrato.js?v=64",
+    "./assets/js/atencion.js": "./assets/js/atencion.js?v=64",
+    "./assets/js/inicio.js": "./assets/js/inicio.js?v=66",
+    "./assets/js/pedido.js": "./assets/js/pedido.js?v=64"
   }
 }
 </script>
-<script src="config.js?v=47"></script>
-<script type="module" src="assets/js/app.js?v=61"></script>
+<script src="config.js?v=64"></script>
+<script type="module" src="assets/js/app.js?v=67"></script>
 </body>
 </html>

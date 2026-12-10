@@ -28,7 +28,7 @@ function archivosDelHtml(html) {
   var m;
   while ((m = re.exec(html))) {
     var ruta = m[1].trim();
-    if (ruta && ruta.charAt(0) !== '/' && ruta.indexOf('//') === -1) vistos[ruta] = true;
+    if (ruta && ruta.charAt(0) !== '/' && ruta.indexOf('//') === -1 && !/\.mp4(?:\?|$)/i.test(ruta)) vistos[ruta] = true;
   }
   // Los modulos de JavaScript: los valores del import map ("...": "./assets/...").
   var mapa = /:\s*"(\.\/[^"#]+)"/g;
@@ -102,6 +102,7 @@ self.addEventListener('fetch', function (evento) {
   // Solo lo propio. Datos y fotos van directo a la red, sin pasar por aca.
   if (url.origin !== self.location.origin) return;
   if (url.pathname.slice(-5) === 'sw.js') return;
+  if (req.headers.has('range') || /\.mp4$/i.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
     evento.respondWith(

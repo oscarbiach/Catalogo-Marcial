@@ -15,11 +15,14 @@ import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea,
   seCuentaPorCaja, totalPedido,
 } from './pedido.js';
+import { leerAtencion, condiciones } from './atencion.js';
+import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './inicio.js';
 
 (function () {
   'use strict';
 
   var CFG = window.CATALOGO_CONFIG || {};
+  var atencion = leerAtencion();
   // El titulo normal puede venir del catalogo; se conserva para restaurarlo
   // al volver a esta pestana despues del aviso breve "¡Volve!".
   var tituloNormal = document.title;
@@ -66,6 +69,7 @@ import {
   var estado = {
     datos: null,
     filtro: { texto: '', categoria: '', marca: '' },
+    rubro: '',
     orden: 'destacados',
     visibles: [],
     fichaActual: null,
@@ -116,7 +120,14 @@ import {
     return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=s0';
   }
 
+  // Drive sigue siendo la fuente principal para reflejar cambios hechos al mismo archivo.
+  var RESPALDOS_DE_FOTOS = {
+    '1F9cGQOEuMJZ4G1bZ2R_trcRV2C3_wwPG': 'assets/img/productos/aceite-girasol-5l.png',
+    '1Hojk8uT01pqQ-ebYw8W28UPLy7MloENm': 'assets/img/productos/kalis-liso-golden-10cm.png'
+  };
+
   function urlImagenAlterna(fileId) {
+    if (Object.hasOwn(RESPALDOS_DE_FOTOS, fileId)) return RESPALDOS_DE_FOTOS[fileId];
     return 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(fileId);
   }
 
@@ -415,8 +426,8 @@ import {
   /** Nombre y nota tal como viajan a WhatsApp y a la base (mismo recorte). */
   function datosCliente() {
     return {
-      nombre: ($('pedido-nombre').value || '').trim().slice(0, MAX_TEXTO_CLIENTE),
-      nota: ($('pedido-nota').value || '').trim().slice(0, MAX_TEXTO_CLIENTE),
+      nombre: ($('pedido-nombre').value || '').trim().slice(0, MAX_TEXTO_CLIENTE).toWellFormed(),
+      nota: ($('pedido-nota').value || '').trim().slice(0, MAX_TEXTO_CLIENTE).toWellFormed(),
     };
   }
 
@@ -496,16 +507,16 @@ import {
     }
     var cliente = datosCliente();
     var codigo = normalizarCodigoPedido($('pedido-codigo').value);
-    var notaRegistro = cliente.nota;
+    var notas = [textoModalidad()];
     // Compatibilidad durante la migracion: el codigo queda registrado aunque
     // la funcion antigua de Supabase todavia no tenga el parametro p_codigo.
     if (codigo && !CFG.CODIGOS_SERVIDOR_ACTIVOS) {
-      notaRegistro = ('Codigo informado: ' + codigo + (notaRegistro ? '\n' + notaRegistro : '')).slice(0, MAX_TEXTO_CLIENTE);
+      notas.push('Codigo informado: ' + codigo);
     }
     var cuerpo = {
       p_ref: ref,
       p_cliente: cliente.nombre,
-      p_nota: notaRegistro,
+      p_nota: Array.from(notas.concat(cliente.nota).filter(Boolean).join('\n')).slice(0, MAX_TEXTO_CLIENTE).join(''),
       p_items: lineas.map(function (l) { return { id: String(l.producto.id), cantidad: l.cantidad }; }),
     };
     if (CFG.CODIGOS_SERVIDOR_ACTIVOS) cuerpo.p_codigo = codigo;
@@ -797,7 +808,10 @@ import {
     datos.productos.forEach(function (p, i) { p.posicion = i; });
     marcarMasVendidos(datos.productos);
     aplicarConfig(datos.config);
-    llenarCategorias(datos.categorias);
+    var categoriasActivas = new Set(datos.productos.map(p => p.categoria).filter(Boolean));
+    var categorias = [...new Set([...datos.categorias, ...categoriasActivas])].filter(c => categoriasActivas.has(c));
+    llenarCategorias(categorias);
+    llenarAccesos(categorias, datos.productos);
     llenarMarcas(datos.marcas);
     dibujar();
     dibujarDestacados();
@@ -820,7 +834,7 @@ import {
     // El titulo del banner se edita desde el panel. Si viene vacio queda el
     // que ya trae el HTML, asi el banner nunca aparece mudo.
     var titulo = $('banner-titulo');
-    if (titulo && config.banner_titulo) titulo.textContent = config.banner_titulo;
+    titulo.textContent = config.banner_titulo || 'Tu pedido, en camino';
 
     if ($('remito-linea')) $('remito-linea').textContent = nombre;
     $('pie-nota').textContent = config.nota_precios || '';
@@ -856,7 +870,8 @@ import {
       ? 'https://wa.me/' + numero + '?text=' + encodeURIComponent('Hola me comunico desde la pagina!')
       : '';
     var lista = $('ver-lista');
-    if (lista && CFG.LISTA_PDF) {
+    lista.hidden = !CFG.LISTA_PDF;
+    if (CFG.LISTA_PDF) {
       lista.href = CFG.LISTA_PDF;
       lista.target = '_blank';
       lista.rel = 'noopener';
@@ -864,9 +879,8 @@ import {
     }
 
     var pastilla = $('pie-whatsapp');
-    var flotante = $('marcial-whatsapp');
-    flotante.hidden = !numero;
-    if (numero) flotante.href = enlaceContacto;
+    atencion = leerAtencion(config);
+    configurarInicio(config, enlaceContacto, atencion);
     pastilla.hidden = !numero;
     if (numero) {
       pastilla.href = enlaceContacto;
@@ -907,6 +921,20 @@ import {
   // -------------------------------------------------------------------------
   // Filtros
   // -------------------------------------------------------------------------
+
+  function mostrarCatalogo(abierto) {
+    var boton = $('alternar-catalogo');
+    $('catalogo-resultados').hidden = !abierto;
+    boton.setAttribute('aria-expanded', String(abierto));
+    boton.querySelector('span').textContent = abierto ? 'Cerrar catálogo' : 'Abrir catálogo';
+  }
+
+  $('alternar-catalogo').addEventListener('click', function () {
+    mostrarCatalogo($('catalogo-resultados').hidden);
+  });
+  document.querySelectorAll('a[href="#catalogo-filtros"], a[href="#catalogo"]').forEach(function (enlace) {
+    enlace.addEventListener('click', function () { mostrarCatalogo(true); });
+  });
 
   /**
    * [AUDITORIA H18] Al refrescar el catalogo se rehacen los selectores, pero
@@ -960,10 +988,12 @@ import {
   function leerBusquedaDeUrl() {
     var texto = new URL(location.href).searchParams.get('buscar') || '';
     estado.filtro.texto = texto;
+    estado.rubro = rubroValido(new URL(location.href).searchParams.get('rubro'));
     $('buscar').value = texto;
   }
 
   $('filtro-categoria').addEventListener('change', function (e) {
+    limpiarRubroAnterior();
     estado.filtro.categoria = e.target.value;
     dibujar();
     volverAlCatalogo();
@@ -971,38 +1001,78 @@ import {
 
   var debounce = null;
 
-  var categoryCards = document.querySelectorAll('.preview-categories [data-category]');
+  var fotosCategorias = {
+    'quesos y lacteos': 'queso', 'fiambres y embutidos': 'salame',
+    'panificados': 'pan-categoria', 'mayonesas y aderezos': 'aderezos', 'congelados': 'congelados',
+  };
 
-  function showCatalog(category) {
-    if (!estado.datos) return;
-    clearTimeout(debounce);
-    estado.filtro = { texto: '', categoria: category, marca: '' };
-    $('buscar').value = '';
-    $('filtro-marca').value = '';
-    $('filtro-categoria').value = category;
-    escribirBusquedaEnUrl('');
-    dibujar();
-    $('catalogo-titulo').focus({ preventScroll: true });
-    var controles = $('catalogo-controles');
-    var destino = controles.getClientRects().length ? controles : controles.querySelector('.rail-categoria');
-    destino.scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
+  function llenarAccesos(categorias, productos) {
+    var primeraFoto = new Map();
+    productos.forEach(function (p) {
+      if (!primeraFoto.has(p.categoria) && p.imagenes.length) primeraFoto.set(p.categoria, p.imagenes[0]);
+    });
+    var tieneFotoLocal = c => Object.hasOwn(fotosCategorias, normalizar(c));
+    var ordenadas = categorias.filter(tieneFotoLocal).concat(categorias.filter(c => !tieneFotoLocal(c)));
+    $('ver-categorias').hidden = ordenadas.length <= 5;
+    $('accesos-categorias').innerHTML = ordenadas.map(function (c) {
+      var clave = normalizar(c);
+      var foto = '';
+      if (Object.hasOwn(fotosCategorias, clave)) {
+        foto = '<img alt="" loading="lazy" src="assets/img/inicio/' + fotosCategorias[clave] + '.webp">';
+      } else if (primeraFoto.has(c)) {
+        var id = primeraFoto.get(c);
+        foto = '<img alt="" loading="lazy" src="' + escapar(urlImagen(id)) + '" data-alterna="' + escapar(urlImagenAlterna(id)) + '">';
+      }
+      return '<button type="button" data-categoria="' + escapar(c) + '">' + foto + '<span>' + escapar(c) + '</span></button>';
+    }).join('');
   }
 
-  categoryCards.forEach(function (card) {
-    card.addEventListener('click', function () {
-      var category = card.dataset.category;
-      if (Array.from($('filtro-categoria').options).some(function (option) {
-        return option.value === category;
-      })) showCatalog(category);
-    });
+  $('ver-categorias').addEventListener('click', function () {
+    var abiertas = $('accesos-categorias').classList.toggle('todas');
+    this.setAttribute('aria-expanded', String(abiertas));
+    this.textContent = abiertas ? 'Ver menos' : 'Ver todas';
   });
 
+  // Un enlace anterior puede traer ?rubro. Al elegir otra categoría se sale de esa selección.
+  function limpiarRubroAnterior() {
+    if (!estado.rubro) return;
+    estado.rubro = '';
+    var url = new URL(location.href);
+    url.searchParams.delete('rubro');
+    history.replaceState(null, '', url);
+  }
+
+  function mostrarSeleccion(categoria, irAlInicio) {
+    clearTimeout(debounce);
+    if (!irAlInicio) mostrarCatalogo(true);
+    limpiarRubroAnterior();
+    estado.filtro = { texto: '', categoria: categoria, marca: '' };
+    $('buscar').value = '';
+    $('filtro-marca').value = '';
+    $('filtro-categoria').value = categoria;
+    escribirBusquedaEnUrl('');
+    dibujar();
+    var ubicacion = irAlInicio ? 'inicio' : 'catalogo-filtros';
+    $(irAlInicio ? 'banner-titulo' : 'catalogo-titulo').focus({ preventScroll: true });
+    $(ubicacion).scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
+  }
+  document.querySelectorAll('a[href="#inicio"]').forEach(function (enlace) {
+    enlace.addEventListener('click', function () {
+      if (estado.datos && $('inicio').hidden) mostrarSeleccion('', true);
+    });
+  });
+  $('ver-todo').addEventListener('click', function () { mostrarSeleccion(''); });
+  $('accesos-categorias').addEventListener('click', function (e) {
+    var boton = e.target.closest('[data-categoria]');
+    if (boton) mostrarSeleccion(boton.dataset.categoria);
+  });
 
   $('buscar').addEventListener('input', function (evento) {
     clearTimeout(debounce);
     var valor = evento.target.value;
     debounce = setTimeout(function () {
       estado.filtro.texto = valor;
+      if (valor.trim()) mostrarCatalogo(true);
       escribirBusquedaEnUrl(valor);
       dibujar();
     }, 140);
@@ -1021,6 +1091,8 @@ import {
   });
 
   $('limpiar-filtros').addEventListener('click', function () {
+    clearTimeout(debounce);
+    limpiarRubroAnterior();
     estado.filtro = { texto: '', categoria: '', marca: '' };
     $('buscar').value = '';
     $('filtro-categoria').value = '';
@@ -1031,6 +1103,7 @@ import {
 
   window.addEventListener('popstate', function () {
     leerBusquedaDeUrl();
+    if (estado.filtro.texto || estado.rubro || ['#catalogo', '#catalogo-filtros'].includes(location.hash)) mostrarCatalogo(true);
     if (estado.datos) dibujar();
   });
 
@@ -1046,6 +1119,7 @@ import {
     palabras = palabras ? palabras.split(/\s+/) : [];
 
     var lista = productos.filter(function (p) {
+      if (!coincideRubro(p, estado.rubro)) return false;
       if (estado.filtro.categoria && p.categoria !== estado.filtro.categoria) return false;
       if (estado.filtro.marca && p.marca !== estado.filtro.marca) return false;
       if (!palabras.length) return true;
@@ -1053,19 +1127,14 @@ import {
       return palabras.every(function (palabra) { return p.heno.indexOf(palabra) > -1; });
     });
 
-    var conPrecio = function (p) {
-      return p.precio === null || p.precio === undefined ? Infinity : p.precio;
-    };
-
     if (estado.orden === 'nombre') {
       lista.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
-    } else if (estado.orden === 'precio-asc') {
-      lista.sort(function (a, b) { return conPrecio(a) - conPrecio(b); });
-    } else if (estado.orden === 'precio-desc') {
+    } else if (estado.orden === 'precio-asc' || estado.orden === 'precio-desc') {
       lista.sort(function (a, b) {
-        var x = conPrecio(a) === Infinity ? -Infinity : conPrecio(a);
-        var y = conPrecio(b) === Infinity ? -Infinity : conPrecio(b);
-        return y - x;
+        var x = precioDeLinea(a), y = precioDeLinea(b);
+        if (x === null || y === null) return Number(x === null) - Number(y === null);
+        if (a.moneda !== b.moneda) return a.moneda.localeCompare(b.moneda);
+        return estado.orden === 'precio-asc' ? x - y : y - x;
       });
     } else {
       // Lo mas vendido arriba, segun las cantidades reales de pedidos que
@@ -1264,13 +1333,13 @@ import {
   }
 
   function dibujar() {
-    $('catalogo-destacados').hidden = Boolean(
-      estado.filtro.categoria || estado.filtro.marca || estado.filtro.texto.trim()
-    );
-    categoryCards.forEach(function (card) {
-      if (!card.dataset.category) return;
-      card.setAttribute('aria-pressed', String(card.dataset.category === estado.filtro.categoria));
-    });
+    var hayFiltros = !!(estado.rubro || estado.filtro.categoria || estado.filtro.marca || estado.filtro.texto.trim());
+    $('catalogo-destacados').hidden = hayFiltros;
+    $('inicio').hidden = hayFiltros;
+    $('como-comprar').hidden = hayFiltros;
+    $('categorias-fotos').hidden = hayFiltros || !$('accesos-categorias').childElementCount;
+    $('catalogo-titulo').textContent = estado.rubro || (hayFiltros ? 'Resultados del catálogo' : 'Catálogo completo');
+    $('ver-todo').hidden = !hayFiltros;
     estado.visibles = filtrar();
     $('estado-vacio').hidden = estado.visibles.length > 0;
 
@@ -1287,25 +1356,19 @@ import {
   // Destacados
   // -------------------------------------------------------------------------
 
-  var CUANTOS_DESTACADOS = 5;
+  var CUANTOS_DESTACADOS = 10;
 
-  /**
-   * El carrusel admite una seleccion comercial en destacados_catalogo (JSON
-   * con IDs, desde Supabase). Sirve cuando los pedidos web aun no reflejan las
-   * ventas reales. Lo que no este elegido completa el carrusel por ranking.
-   */
-  function ordenarDestacados(todos) {
-    var disponibles = todos.filter(function (p) { return !p.sinStock; });
+  function recomendados(disponibles) {
     var config = (estado.datos && estado.datos.config) || {};
     var ids = [];
     var configurados = config.destacados_catalogo || CFG.DESTACADOS_CATALOGO || '[]';
     if (Array.isArray(configurados)) ids = configurados;
     else try { ids = JSON.parse(configurados); } catch (err) { ids = []; }
-    if (!Array.isArray(ids) || !ids.length) return disponibles;
+    if (!Array.isArray(ids) || !ids.length) return [];
 
-    var porId = {};
+    var porId = Object.create(null);
     disponibles.forEach(function (p) { porId[p.id] = p; });
-    var usados = {};
+    var usados = Object.create(null);
     var elegidos = ids.map(function (id) {
       var producto = porId[String(id)];
       if (!producto || usados[producto.id]) return null;
@@ -1313,7 +1376,7 @@ import {
       return producto;
     }).filter(Boolean);
 
-    return elegidos.concat(disponibles.filter(function (p) { return !usados[p.id]; }));
+    return elegidos;
   }
 
   /** Selección general para la entrada al catálogo. */
@@ -1322,12 +1385,15 @@ import {
     if (!seccion) return;
 
     var todos = (estado.datos && estado.datos.productos) || [];
-    var lista = ordenarDestacados(todos).slice(0, CUANTOS_DESTACADOS);
-
-    seccion.hidden = lista.length < 3;   // con menos de 3 no vale la pena el carrusel
+    var disponibles = todos.filter(function (p) { return !p.sinStock; });
+    var conRanking = estado.datos.fuente === 'supabase';
+    var seleccion = conRanking ? [] : recomendados(disponibles);
+    var lista = (seleccion.length ? seleccion : disponibles).slice(0, CUANTOS_DESTACADOS);
+    $('destacados-titulo').textContent = conRanking ? 'Los más pedidos del catálogo' : 'Productos del catálogo';
+    seccion.hidden = !lista.length;
     if (seccion.hidden) return;
 
-    function tarjeta(p, i) {
+    function tarjeta(p) {
       var foto = p.imagenes && p.imagenes.length
         ? '<img src="' + urlImagen(p.imagenes[0]) + '" alt="' + escapar(p.nombre) +
           '" loading="lazy" data-alterna="' + urlImagenAlterna(p.imagenes[0]) + '">'
@@ -1337,7 +1403,6 @@ import {
       return '' +
         '<article class="dest" data-id="' + escapar(p.id) + '">' +
           '<div class="dest-foto' + (foto ? '' : ' sin-foto') + '">' + foto + '</div>' +
-          '<span class="dest-orden">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
           (pedidosActivos() ? '<div class="dest-sumar">' + mando(p) + '</div>' : '') +
           '<div class="dest-cuerpo">' +
             '<button class="dest-nom" type="button">' + escapar(p.nombre) + '</button>' +
@@ -1390,10 +1455,12 @@ import {
     var principal = formatearPrecio(precioDeLinea(p), p.moneda);
     var detalle = '';
     if (soloPorCaja(p)) {
-      detalle = 'Caja de ' + contenidoCaja(p) + ' · ' + formatearPrecio(p.precio, p.moneda) +
+      detalle = 'Se pide por caja de ' + contenidoCaja(p) + ' · ' + formatearPrecio(p.precio, p.moneda) +
         (p.unidadPrecio === 'kg' ? ' por kg' : ' por unidad');
     } else if (seCuentaPorCaja(p) && p.unidadesCaja > 1) {
-      detalle = 'Caja de ' + p.unidadesCaja + ' unidades';
+      detalle = 'Caja de ' + p.unidadesCaja + ' · ' + formatearPrecio(p.precio / p.unidadesCaja, p.moneda) + ' por unidad';
+    } else if (p.unidadPrecio === 'unidad' && p.unidadesCaja > 1) {
+      detalle = 'Caja de ' + p.unidadesCaja + ': ' + formatearPrecio(p.precio * p.unidadesCaja, p.moneda);
     }
     return { principal: escapar(principal), unidad: escapar(unidad), detalle: escapar(detalle) };
   }
@@ -2220,28 +2287,21 @@ import {
     cerrarConfirmacion();
   }
 
-  /** Cuentas del carrito (encabezado) y del item Pedido (barra inferior). */
+  /** El acceso flotante al pedido aparece al sumar el primer producto. */
   function actualizarCarrito(lineas) {
     var activo = pedidosActivos();
     var config = (estado.datos && estado.datos.config) || {};
     var cuantos = cantidadTotal(lineas);
 
-    ['carrito', 'nav-pedido'].forEach(function (id) {
-      if ($(id)) $(id).hidden = !activo;
-    });
-    ['carrito-cuenta', 'nav-cuenta'].forEach(function (id) {
-      var el = $(id);
-      if (!el) return;
-      var cambio = el.textContent !== String(cuantos);
-      el.textContent = cuantos;
-      el.hidden = !cuantos;
-      // Un golpe corto cuando suma o resta: confirma que el toque llego
-      if (cambio && cuantos) {
-        el.classList.remove('salta');
-        void el.offsetWidth;
-        el.classList.add('salta');
-      }
-    });
+    $('carrito').hidden = !activo || !cuantos;
+    var cuenta = $('carrito-cuenta');
+    var cambio = cuenta.textContent !== String(cuantos);
+    cuenta.textContent = cuantos;
+    if (cambio && cuantos) {
+      cuenta.classList.remove('salta');
+      void cuenta.offsetWidth;
+      cuenta.classList.add('salta');
+    }
 
     // La consulta suelta solo tiene sentido si no hay pedidos
     $('cta-whatsapp').hidden = !config.whatsapp || activo;
@@ -2281,13 +2341,10 @@ import {
   }
 
   function marcarPedidoAbierto(abierto) {
-    ['carrito', 'nav-pedido'].forEach(function (id) {
-      if ($(id)) $(id).setAttribute('aria-expanded', abierto ? 'true' : 'false');
-    });
+    $('carrito').setAttribute('aria-expanded', String(abierto));
   }
 
   $('carrito').addEventListener('click', abrirPedido);
-  $('nav-pedido').addEventListener('click', abrirPedido);
   $('pedido-cerrar').addEventListener('click', cerrarPedido);
   $('pedido-velo').addEventListener('click', cerrarPedido);
 
@@ -2391,9 +2448,7 @@ import {
     // Formato pedido por el usuario (19/10/2026): Ref y Cliente arriba, productos sin numerar
     // y, en la panceta, siempre si va feteada o no.
     var partes = ['*Pedido - ' + (config.negocio_nombre || 'Catalogo') + '*', 'Ref: ' + refCorta(refDelPedido())];
-    // [AUDITORIA H12] Mismo recorte que la base (300 caracteres).
-    if (modalidadPedido === 'envio') partes.push('Modalidad: Envío');
-    if (modalidadPedido === 'retiro') partes.push('Modalidad: Retiro en Marcial Candioti 2957');
+    partes.push(textoModalidad());
     var cliente = datosCliente();
     if (!sinCliente) {
       if (cliente.nombre) partes.push('Cliente: ' + cliente.nombre);
@@ -2472,12 +2527,14 @@ import {
     }
     var texto = textoDelPedido(lineas, true, bajo, sinCliente);
     // Ultima red: un nombre de producto absurdo no puede romper el enlace.
-    while (!cabe(texto)) texto = texto.slice(0, Math.floor(texto.length * 0.9));
+    while (!cabe(texto)) texto = Array.from(texto).slice(0, Math.floor(Array.from(texto).length * 0.9)).join('');
     return { texto: texto, recortado: true };
   }
 
 
-  var MINIMO_ENVIO = 50000;
+  function textoModalidad() {
+    return modalidadPedido === 'retiro' ? 'Modalidad: Retiro' : 'Modalidad: Envío';
+  }
   var CLAVE_MODALIDAD = 'catalogo_modalidad_v1';
   var modalidadPedido = '';
 
@@ -2499,28 +2556,27 @@ import {
 
   function estadoEntrega(lineas) {
     var total = totalDisponibleParaEnvio(lineas);
-    var faltante = total !== null && total < MINIMO_ENVIO ? redondear2(MINIMO_ENVIO - total) : 0;
-    return { faltante: faltante, permitido: !!modalidadPedido && (modalidadPedido !== 'envio' || !faltante) };
+    var faltante = total === null ? null : Math.max(0, redondear2(atencion.minimoEnvio - total));
+    return { faltante: faltante, permitido: modalidadPedido === 'retiro' || (modalidadPedido === 'envio' && faltante === 0) };
   }
 
   function actualizarEntrega(lineas) {
     var entrega = estadoEntrega(lineas);
+    var config = (estado.datos && estado.datos.config) || {};
+    var textos = condiciones(config.direccion, atencion);
     $('pedido-entrega').querySelectorAll('input').forEach(function (radio) {
       radio.checked = radio.value === modalidadPedido;
     });
-    var info = 'Envío gratis desde $50.000. Retiro sin mínimo.';
-    if (modalidadPedido === 'retiro') info = 'Retirá en Marcial Candioti 2957, de 8:30 a 17:00 h.';
-    if (modalidadPedido === 'envio' && totalDisponibleParaEnvio(lineas) === null) {
-      info = 'Envío gratis desde $50.000. Te confirmamos el importe por WhatsApp.';
+    $('pedido-entrega-info').textContent = modalidadPedido === 'retiro' ? textos.retiro :
+      (modalidadPedido ? '' : 'Elegí envío o retiro para continuar. ') + textos.minimo;
+    var bloqueado = modalidadPedido === 'envio' && !entrega.permitido;
+    $('pedido-envio-aviso').hidden = !bloqueado;
+    if (bloqueado) {
+      $('pedido-envio-faltante').textContent = entrega.faltante === null
+        ? 'Primero necesitamos cotizar el total en pesos. Consultanos o elegí retiro.'
+        : 'Te faltan ' + formatearPrecio(entrega.faltante, 'ARS') + ' para el envío.';
     }
-    $('pedido-entrega-info').textContent = info;
-    var mostrarAviso = lineas.length && modalidadPedido === 'envio' && entrega.faltante > 0;
-    $('pedido-envio-aviso').hidden = !mostrarAviso;
-    if (mostrarAviso) {
-      $('pedido-envio-faltante').textContent = 'Te faltan ' + formatearPrecio(entrega.faltante, 'ARS') +
-        ' para el envío. Podés retirar sin mínimo o sumar productos.';
-    }
-    $('pedido-enviar').setAttribute('aria-disabled', String(!entrega.permitido));
+    $('pedido-copiar').disabled = !entrega.permitido || !lineas.length || !pedidosActivos();
     return entrega.permitido;
   }
 
@@ -2542,6 +2598,7 @@ import {
   });
   $('pedido-seguir-comprando').addEventListener('click', function () {
     cerrarPedido();
+    mostrarCatalogo(true);
     $('catalogo-titulo').focus({ preventScroll: true });
     $('catalogo-filtros').scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
   });
@@ -2550,14 +2607,10 @@ import {
     var config = (estado.datos && estado.datos.config) || {};
     var boton = $('pedido-enviar');
 
-    if (!actualizarEntrega(lineas) || !config.whatsapp || !lineas.length) {
-      boton.href = '#';
-      $('pedido-largo').hidden = true;
-      return;
-    }
-
-    if (!pedidosActivos()) {
-      boton.href = '#';
+    var habilitado = actualizarEntrega(lineas) && !!config.whatsapp && lineas.length > 0 && pedidosActivos();
+    boton.setAttribute('aria-disabled', String(!habilitado));
+    if (!habilitado) {
+      boton.removeAttribute('href');
       $('pedido-largo').hidden = true;
       return;
     }
@@ -2610,15 +2663,18 @@ import {
     caja.classList.toggle('alerta', resultado.estado === 'rechazado' || resultado.estado === 'sin_conexion');
   }
 
+  var registrosEnCurso = new Set();
   $('pedido-enviar').addEventListener('click', function (evento) {
     var lineas = lineasDelPedido();
-    if (!lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) {
+    if (!$('pedido-enviar').hasAttribute('href') || !lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) {
       evento.preventDefault();
       return;
     }
 
     // El href ya lleva esta misma referencia (prepararEnvio -> textoDelPedido).
     var ref = refDelPedido();
+    if (registrosEnCurso.has(ref)) { evento.preventDefault(); return; }
+    registrosEnCurso.add(ref);
     marcarEnviado(Date.now());
     resumenEnviado(lineas);
     mostrarRegistro({ estado: 'enviando' }, lineas);
@@ -2630,7 +2686,7 @@ import {
       // Un producto dejo de estar disponible: se refresca el catalogo para
       // que el pedido se corrija solo.
       if (resultado.codigo === 'productos_no_disponibles') consultarCatalogo();
-    });
+    }).finally(function () { registrosEnCurso.delete(ref); });
   });
 
   $('enviado-nuevo').addEventListener('click', function () {
@@ -2646,7 +2702,7 @@ import {
 
   $('pedido-copiar').addEventListener('click', function () {
     var lineas = lineasDelPedido();
-    if (!lineas.length) return;
+    if (!lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) return;
     var texto = textoDelPedido(lineas, false);   // al copiar no hay limite de largo
 
     if (navigator.clipboard) {
@@ -2723,33 +2779,6 @@ import {
   });
 
   // -------------------------------------------------------------------------
-  // Barra inferior: que item corresponde a lo que se ve
-  // -------------------------------------------------------------------------
-
-  /**
-   * Inicio queda marcado hasta que el catalogo llega a la mitad de arriba de la
-   * pantalla; ahi pasa a Catalogo. Va con IntersectionObserver, sin escuchar el
-   * scroll. Si el navegador no lo tiene, queda marcado Inicio y nada se rompe.
-   */
-  function seguirSeccion() {
-    var items = document.querySelectorAll('.bi-item[data-seccion]');
-    var catalogo = $('catalogo');
-    if (!items.length || !catalogo || !('IntersectionObserver' in window)) return;
-
-    function marcar(seccion) {
-      Array.prototype.forEach.call(items, function (a) {
-        a.classList.toggle('activo', a.dataset.seccion === seccion);
-      });
-    }
-    new IntersectionObserver(function (entradas) {
-      entradas.forEach(function (e) {
-        // Pasado el catalogo (pie de pagina) sigue valiendo Catalogo
-        marcar(e.isIntersecting || e.boundingClientRect.bottom < 0 ? 'catalogo' : 'inicio');
-      });
-    }, { rootMargin: '0px 0px -60% 0px' }).observe(catalogo);
-  }
-
-  // -------------------------------------------------------------------------
   // Arranque
   // -------------------------------------------------------------------------
 
@@ -2771,8 +2800,13 @@ import {
 
   aplicarTema(esOscuro());
 
+  iniciarPortada(quietud);
+  configurarInicio({}, '', atencion);
   registrarServiceWorker();
-  seguirSeccion();
+  if (CFG.VIDEO_COMO_COMPRAR) {
+    $('video-compra').src = CFG.VIDEO_COMO_COMPRAR;
+    $('video-compra').hidden = false;
+  }
   arrastrable($('destacados-pista'), false);   // sin rueda: esta arriba y no debe trabar el scroll de la pagina
 
   recuperarPedido();
@@ -2780,125 +2814,3 @@ import {
   leerBusquedaDeUrl();
   iniciar();
 })();
-
-document.querySelectorAll('.marcial-ticker').forEach((ticker) => {
-  const button = ticker.querySelector('.ticker-toggle');
-  button.addEventListener('click', () => {
-    const paused = ticker.classList.toggle('ticker-paused');
-    button.setAttribute('aria-pressed', String(paused));
-    button.querySelector('span').textContent = paused ? '▶' : 'Ⅱ';
-  });
-});
-
-const faqPanel = document.querySelector('#preguntas-frecuentes');
-document.querySelector('#menu-preguntas').addEventListener('click', () => {
-  faqPanel.open = true;
-});
-if (location.hash === '#preguntas-frecuentes') faqPanel.open = true;
-
-const assistantDialog = document.querySelector('#assistant-dialog');
-const assistantOpen = document.querySelector('#assistant-open');
-const assistantDetail = document.querySelector('#assistant-detail');
-const assistantWhatsApp = document.querySelector('#assistant-whatsapp');
-const assistantAnswers = {
-  pedido: {
-    message: 'Elegí los productos en el catálogo, revisá las cantidades en «Pedido» y envialo por WhatsApp. Te confirmamos disponibilidad y total.',
-    text: 'Ver catálogo',
-    link: '#catalogo-filtros',
-  },
-  envios: {
-    message: 'Hacemos envíos gratis de lunes a sábado desde $50.000 a Santa Fe, Colastiné, Rincón, Arroyo Leyes, Santo Tomé y Sauce Viejo.',
-    text: 'Ver preguntas frecuentes',
-    link: '#preguntas-frecuentes',
-  },
-  retiro: {
-    message: 'Podés retirar en Marcial Candioti 2957, Santa Fe, de 8:30 a 17:00 h. Para retiro, no hay mínimo de compra.',
-    text: 'Ver mapa de retiro',
-    link: '#contacto',
-  },
-};
-assistantOpen.addEventListener('click', () => {
-  const contact = document.querySelector('#marcial-whatsapp');
-  assistantWhatsApp.hidden = contact.hidden;
-  if (!contact.hidden) assistantWhatsApp.href = contact.href;
-  assistantDialog.showModal();
-});
-document.querySelector('#assistant-close').addEventListener('click', () => assistantDialog.close());
-assistantDetail.addEventListener('click', (event) => {
-  const target = document.querySelector(assistantDetail.getAttribute('href'));
-  if (!target) return;
-  event.preventDefault();
-  assistantDialog.close();
-  if (target instanceof HTMLDetailsElement) target.open = true;
-  history.replaceState(null, '', assistantDetail.getAttribute('href'));
-  requestAnimationFrame(() => {
-    target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-  });
-});
-const quickQuestions = assistantDialog.querySelectorAll('[data-answer]');
-quickQuestions.forEach((question) => {
-  question.addEventListener('click', () => {
-    const answer = assistantAnswers[question.dataset.answer];
-    document.querySelector('#assistant-message').textContent = answer.message;
-    assistantDetail.textContent = answer.text;
-    assistantDetail.href = answer.link;
-    quickQuestions.forEach((button) => button.setAttribute('aria-pressed', String(button === question)));
-  });
-});
-
-const featured = document.querySelector('#destacados');
-const featuredTrack = document.querySelector('#destacados-pista');
-const featuredPause = document.querySelector('#destacados-pausa');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let resumeFeaturedAt = 0;
-
-function syncFeaturedMotion() {
-  featuredPause.hidden = reducedMotion.matches;
-}
-syncFeaturedMotion();
-reducedMotion.addEventListener('change', syncFeaturedMotion);
-
-featuredPause.addEventListener('click', () => {
-  const paused = featuredPause.getAttribute('aria-pressed') === 'true';
-  featuredPause.setAttribute('aria-pressed', String(!paused));
-  featuredPause.querySelector('span').textContent = paused ? 'Ⅱ' : '▶';
-});
-
-featuredTrack.addEventListener('pointerdown', () => {
-  resumeFeaturedAt = Date.now() + 8000;
-}, { passive: true });
-
-setInterval(() => {
-  if (document.hidden || reducedMotion.matches || featured.hidden ||
-      featuredPause.getAttribute('aria-pressed') === 'true' ||
-      featuredTrack.matches(':hover, :focus-within') || Date.now() < resumeFeaturedAt) return;
-
-  const bounds = featuredTrack.getBoundingClientRect();
-  if (bounds.height === 0 || bounds.bottom < 0 || bounds.top >= innerHeight) return;
-
-  const cards = featuredTrack.querySelectorAll('.dest');
-  if (cards.length < 2) return;
-  const step = cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
-  const maxScroll = featuredTrack.scrollWidth - featuredTrack.clientWidth;
-  if (step <= 0 || maxScroll <= 0) return;
-
-  const offset = featuredTrack.scrollLeft;
-  if (offset >= maxScroll - 2) featuredTrack.scrollTo({ left: 0, behavior: 'instant' });
-  else featuredTrack.scrollTo({ left: Math.min(offset + step, maxScroll), behavior: 'smooth' });
-}, 4600);
-
-if ('IntersectionObserver' in window) {
-  const introObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add('marcial-reveal');
-      introObserver.unobserve(entry.target);
-    });
-  }, { threshold: 0.16 });
-
-  document.querySelectorAll('[data-reveal]').forEach((section) => {
-    introObserver.observe(section);
-  });
-}
