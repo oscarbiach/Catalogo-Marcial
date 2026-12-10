@@ -123,27 +123,29 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
   const { pagina, contexto } = await abrir(nav, base, { extra: [producto] });
   const original = 'https://lh3.googleusercontent.com/d/' + idFoto + '=s0';
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEElEQVR4nGNgQAb/GRj+AwAFDQH/OH1KHAAAAABJRU5ErkJggg==', 'base64');
+  function esperarFoto(selector, url) {
+    return pagina.waitForFunction(({ selector, url }) => {
+      // La actualización del catálogo puede reemplazar la tarjeta durante la descarga.
+      const img = document.querySelector(selector);
+      return img && img.currentSrc === url && img.complete && img.naturalWidth === 2 && img.naturalHeight === 2;
+    }, { selector, url });
+  }
   try {
     await pagina.route(original, r => r.fulfill({ contentType: 'image/png', body: png }));
     await pagina.reload();
     const tarjeta = pagina.locator('.pieza[data-id="foto-prueba"]');
     const foto = tarjeta.locator('img');
     await foto.scrollIntoViewIfNeeded();
-    await foto.evaluate(i => i.decode());
-    assert.strictEqual(await foto.getAttribute('src'), original);
+    await esperarFoto('.pieza[data-id="foto-prueba"] img', original);
     await tarjeta.locator('.pieza-nombre').click();
-    await pagina.locator('#ficha-img').evaluate(i => i.decode());
-    assert.strictEqual(await pagina.locator('#ficha-img').getAttribute('src'), original);
+    await esperarFoto('#ficha-img', original);
     // Si falla el primer enlace, la tarjeta debe recuperar los bytes originales.
     const respaldo = 'https://drive.google.com/uc?export=view&id=' + idFoto;
     await pagina.route(original, r => r.abort());
     await pagina.route(respaldo, r => r.fulfill({ contentType: 'image/png', body: png }));
     await pagina.reload();
     await foto.scrollIntoViewIfNeeded();
-    await pagina.waitForFunction(url => {
-      const i = document.querySelector('.pieza[data-id="foto-prueba"] img');
-      return i && i.currentSrc === url && i.naturalWidth === 2;
-    }, respaldo);
+    await esperarFoto('.pieza[data-id="foto-prueba"] img', respaldo);
   } finally {
     await contexto.close();
   }
@@ -652,8 +654,10 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
     await pagina.locator('#inicio').waitFor({ state: 'visible' });
     assert.equal(await pagina.locator('#inicio + #como-comprar + #catalogo-destacados').count(), 1);
     assert.ok(await pagina.locator('#inicio #ver-lista').isVisible());
-    assert.ok(await pagina.locator('#video-compra').isHidden());
-    assert.equal(await pagina.locator('#video-compra').getAttribute('src'), null);
+    const guia = pagina.locator('#como-comprar video');
+    assert.ok(await guia.isVisible());
+    assert.equal(await guia.getAttribute('src'), 'assets/img/guia.mp4?v=2');
+    assert.ok(await guia.evaluate(v => v.controls && v.playsInline && !v.autoplay));
     await pagina.locator('#como-comprar a').click();
     assert.ok(pagina.url().endsWith('#preguntas-frecuentes'));
     assert.equal(await pagina.locator('#whatsapp-flotante').getAttribute('href'), await pagina.locator('#pie-whatsapp').getAttribute('href'));

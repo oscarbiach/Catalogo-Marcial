@@ -14,7 +14,7 @@ window.CATALOGO_CONFIG = {
   API: 'https://script.google.com/macros/s/AKfycbzgSbKJJOA_dcsaAILAVCjDZFdNyE4w5IKIiZIDeXW7jRwqsujEw-9p9BRzzv71CjCraA/exec',
 
   // Video final de la guía. Acepta una ruta del sitio o una URL directa al video.
-  VIDEO_COMO_COMPRAR: '',
+  VIDEO_COMO_COMPRAR: 'assets/img/guia.mp4?v=2',
 
   // Lista pública que abre «Ver lista de precios» desde la portada.
   LISTA_PDF: 'https://drive.google.com/file/d/14-p_lETa106qwpU9Laeomd9Cw8iyOF5i/view',
