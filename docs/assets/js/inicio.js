@@ -22,9 +22,10 @@ export function coincideRubro(producto, rubro) {
 
 let horario = leerAtencion();
 function actualizarHorario() {
-  const texto = estadoRetiro(new Date(), horario);
-  porId('atencion').textContent = texto;
-  porId('atencion').classList.toggle('abierto', texto.startsWith('Abierto'));
+  const [estado, detalle] = estadoRetiro(new Date(), horario).split(' · ');
+  porId('estado-retiro').textContent = estado;
+  porId('detalle-retiro').textContent = detalle;
+  porId('atencion').classList.toggle('abierto', estado === 'Abierto ahora');
 }
 
 export function configurarInicio(config, enlaceContacto, atencion) {

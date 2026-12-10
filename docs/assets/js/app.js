@@ -915,6 +915,20 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
   // Filtros
   // -------------------------------------------------------------------------
 
+  function mostrarCatalogo(abierto) {
+    var boton = $('alternar-catalogo');
+    $('catalogo-resultados').hidden = !abierto;
+    boton.setAttribute('aria-expanded', String(abierto));
+    boton.querySelector('span').textContent = abierto ? 'Cerrar catálogo' : 'Abrir catálogo';
+  }
+
+  $('alternar-catalogo').addEventListener('click', function () {
+    mostrarCatalogo($('catalogo-resultados').hidden);
+  });
+  document.querySelectorAll('a[href="#catalogo-filtros"], a[href="#catalogo"]').forEach(function (enlace) {
+    enlace.addEventListener('click', function () { mostrarCatalogo(true); });
+  });
+
   /**
    * [AUDITORIA H18] Al refrescar el catalogo se rehacen los selectores, pero
    * respetando el filtro que ya estaba elegido. Antes la
@@ -1023,6 +1037,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
 
   function mostrarSeleccion(categoria, irAlInicio) {
     clearTimeout(debounce);
+    if (!irAlInicio) mostrarCatalogo(true);
     limpiarRubroAnterior();
     estado.filtro = { texto: '', categoria: categoria, marca: '' };
     $('buscar').value = '';
@@ -1050,6 +1065,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     var valor = evento.target.value;
     debounce = setTimeout(function () {
       estado.filtro.texto = valor;
+      if (valor.trim()) mostrarCatalogo(true);
       escribirBusquedaEnUrl(valor);
       dibujar();
     }, 140);
@@ -1080,6 +1096,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
 
   window.addEventListener('popstate', function () {
     leerBusquedaDeUrl();
+    if (estado.filtro.texto || estado.rubro || ['#catalogo', '#catalogo-filtros'].includes(location.hash)) mostrarCatalogo(true);
     if (estado.datos) dibujar();
   });
 
@@ -1334,7 +1351,6 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
 
   var CUANTOS_DESTACADOS = 10;
 
-  var verRecomendados = false;
   function recomendados(disponibles) {
     var config = (estado.datos && estado.datos.config) || {};
     var ids = [];
@@ -1356,12 +1372,6 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
     return elegidos;
   }
 
-  $('alternar-destacados').addEventListener('click', function () {
-    verRecomendados = !verRecomendados;
-    dibujarDestacados();
-    $('destacados-pista').scrollLeft = 0;
-  });
-
   /** Selección general para la entrada al catálogo. */
   function dibujarDestacados() {
     var seccion = $('destacados');
@@ -1369,14 +1379,10 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
 
     var todos = (estado.datos && estado.datos.productos) || [];
     var disponibles = todos.filter(function (p) { return !p.sinStock; });
-    var seleccion = recomendados(disponibles);
     var conRanking = estado.datos.fuente === 'supabase';
-    var comercial = seleccion.length > 0 && (verRecomendados || !conRanking);
-    var lista = (comercial ? seleccion : disponibles).slice(0, CUANTOS_DESTACADOS);
-    $('destacados-titulo').textContent = comercial ? 'Recomendados por Marcial' :
-      (conRanking ? 'Los más pedidos del catálogo' : 'Productos del catálogo');
-    $('alternar-destacados').hidden = !conRanking || !seleccion.length;
-    $('alternar-destacados').textContent = comercial ? 'Ver los más pedidos' : 'Ver recomendados por Marcial';
+    var seleccion = conRanking ? [] : recomendados(disponibles);
+    var lista = (seleccion.length ? seleccion : disponibles).slice(0, CUANTOS_DESTACADOS);
+    $('destacados-titulo').textContent = conRanking ? 'Los más pedidos del catálogo' : 'Productos del catálogo';
     seccion.hidden = !lista.length;
     if (seccion.hidden) return;
 
@@ -2585,6 +2591,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
   });
   $('pedido-seguir-comprando').addEventListener('click', function () {
     cerrarPedido();
+    mostrarCatalogo(true);
     $('catalogo-titulo').focus({ preventScroll: true });
     $('catalogo-filtros').scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
   });

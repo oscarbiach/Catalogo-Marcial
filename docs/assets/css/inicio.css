@@ -17,9 +17,11 @@
 .portada-cuerpo { max-width: 59%; padding: clamp(24px, 3.1vw, 42px); }
 .portada h1 { margin: 14px 0 10px; font: 800 clamp(36px, 5.15vw, 70px)/1 var(--display); letter-spacing: -.055em; text-wrap: balance; }
 .portada p { max-width: 37ch; margin: 0; color: var(--m-azul-100); line-height: 1.5; }
-.atencion { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; }
-.atencion::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--m-prueba-fondo); }
-.atencion.abierto::before { background: var(--m-ok-fondo); box-shadow: 0 0 0 2px var(--m-ok); }
+.atencion { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: #e1eaf3; font: 600 13px/1.35 var(--datos); }
+#estado-retiro { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border: 1px solid #607489; border-radius: var(--m-r-pill); background: #193047; color: #edf1f4; font-weight: 750; }
+#estado-retiro::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #b6c5d0; }
+.atencion.abierto #estado-retiro { color: #11472f; background: #bbf0ce; border-color: #91d9aa; }
+.atencion.abierto #estado-retiro::before { background: #19834d; box-shadow: 0 0 0 3px #a3e0b7; }
 .portada-acciones { display: flex; align-items: center; gap: 20px; margin-top: 20px; }
 .portada-acciones a { color: inherit; font-weight: 750; font-size: 14px; text-underline-offset: 4px; }
 .portada-acciones .accion-catalogo { display: inline-flex; gap: 18px; padding: 12px 17px; background: var(--m-prueba-fondo); color: var(--m-marino-900); border-radius: var(--r-chico); text-decoration: none; }
@@ -33,8 +35,21 @@
 .controles-pista button:hover { color: var(--marca-tinta); background: var(--marca); }
 .controles-pista button { min-width: 40px; min-height: 40px; }
 .controles-pista { display: flex; flex: none; gap: 8px; }
-.alternar-destacados { margin-top: 5px; text-decoration: underline; text-underline-offset: 3px; }
-.contenedor .destacados { margin: 0; padding: 0; }
+.guia, #catalogo-destacados { width: calc(100% - 48px); max-width: calc(var(--ancho) - 48px); }
+.guia { margin-block: 18px 12px; }
+#catalogo-destacados { padding: 0; }
+.contenedor .destacados { margin: 0; }
+.panel-inicio {
+  padding: clamp(14px, 2vw, 22px); border: 1px solid #29445f; border-radius: 18px; background: #0B1C33;
+}
+.panel-inicio h2 { color: #fff; }
+.panel-inicio .cabecera-seccion { gap: 8px 12px; flex-wrap: wrap; }
+.destacados .cabecera-seccion { flex-wrap: nowrap; }
+.panel-inicio .controles-pista button {
+  width: 40px; padding: 0; border-color: #698399; background: #1a324a; color: #fff;
+}
+.panel-inicio .controles-pista button:hover { background: #314d67; }
+.panel-inicio :is(a, button):focus-visible { outline: 3px solid #ffce62; outline-offset: 2px; }
 .destacados-pista { mask-image: none; -webkit-mask-image: none; scroll-snap-type: x proximity; }
 .destacados .dest { flex: 0 0 clamp(155px, 16vw, 205px); scroll-snap-align: start; }
 .destacados .dest-foto {
@@ -42,8 +57,23 @@
 }
 .destacados .dest-foto img { width: 90%; height: 100%; max-height: 100%; min-height: 0; aspect-ratio: auto; margin: 0; object-fit: contain; object-position: center; }
 .entrada { padding-block: 12px 4px; }
-.guia a, .ayuda-contacto, .preguntas summary, #como-llegar, #pedido-consulta { color: var(--marca); font-weight: 700; text-underline-offset: 4px; }
-.guia a, .ayuda-contacto { font-size: 14px; }
+.entrada .cabecera-seccion { flex-wrap: wrap; gap: 6px 12px; }
+.alternar-catalogo {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px;
+  color: var(--tinta); background: var(--losa); border: 1px solid var(--borde); border-radius: var(--m-r-pill);
+  font: 650 13px var(--datos); cursor: pointer;
+}
+.alternar-catalogo:is(:hover, :focus-visible) { border-color: var(--marca); }
+.alternar-catalogo .ico { width: 15px; height: 15px; }
+.alternar-catalogo[aria-expanded="true"] .ico { transform: rotate(180deg); }
+.ayuda-pedido {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 7px 13px;
+  border-radius: var(--m-r-pill); color: #0b1c33; background: #ffda78; text-decoration: none; font: 750 14px/1.2 var(--datos);
+}
+.ayuda-pedido:hover { background: #ffe7a8; }
+.ayuda-pedido span { width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 50%; font-size: 13px; }
+.ayuda-contacto, .preguntas summary, #como-llegar, #pedido-consulta { color: var(--marca); font-weight: 700; text-underline-offset: 4px; }
+.ayuda-contacto { font-size: 14px; }
 .ayuda-contacto { display: inline-block; margin-top: 14px; }
 #inicio, #catalogo-filtros, #como-comprar, #preguntas-frecuentes, #contacto, #ubicacion { scroll-margin-top: 76px; }
 .preguntas summary { cursor: pointer; font-size: 15px; }
@@ -108,6 +138,9 @@
 #pedido-enviar[aria-disabled="true"] { opacity: .58; cursor: default; }
 @media (max-width: 650px) {
   .contenedor { padding-inline: 16px; }
+  .guia, #catalogo-destacados { width: calc(100% - 32px); }
+  .guia, .contenedor .panel-inicio { padding: 12px; }
+  .ayuda-pedido { padding-inline: 10px; font-size: 13px; }
   .portada { border-radius: 0 0 var(--r-grande) var(--r-grande); }
   .portada-cuerpo { max-width: 90%; padding: 22px 16px; }
   .portada-foto { width: 78%; object-position: 100% center; }

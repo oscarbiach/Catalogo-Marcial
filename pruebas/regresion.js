@@ -545,11 +545,8 @@ caso('Portada: dirección y título, categorías con acentos, enlaces anteriores
   assert.strictEqual(await pagina.locator('#banner-titulo').innerText(), 'Texto del panel');
   assert.match(decodeURIComponent(await pagina.locator('#como-llegar').getAttribute('href')), /Dirección de prueba 15/);
   assert.strictEqual(await pagina.locator('#destacados-pista article').first().getAttribute('data-id'), '105');
-  await pagina.locator('#alternar-destacados').click();
-  assert.strictEqual(await pagina.locator('#destacados-titulo').textContent(), 'Recomendados por Marcial');
-  assert.strictEqual(await pagina.locator('#destacados-pista article').count(), 1);
-  assert.strictEqual(await pagina.locator('#destacados-pista article').first().getAttribute('data-id'), '777');
-  await pagina.locator('#alternar-destacados').click();
+  assert.strictEqual(await pagina.locator('#destacados-titulo').textContent(), 'Los más pedidos del catálogo');
+  assert.strictEqual(await pagina.locator('#destacados button').filter({hasText:'Ver recomendados por Marcial'}).count(), 0);
   await pagina.goto(base + '/index.html?rubro=' + encodeURIComponent('Pizzería'));
   await pagina.locator('#grilla .pieza[data-id="777"]').waitFor();
   assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Queso especial']);
@@ -579,6 +576,39 @@ caso('El precio principal, la unidad agregada y el orden por precio coinciden', 
   assert.match(await porCaja.locator('.pieza-unit').innerText(), /1\.624 por unidad/);
   await pagina.locator('#grilla [data-id="888"] .pieza-nombre').click();
   assert.match(await pagina.locator('#ficha-precio').innerText(), /3\.600[\s\S]*por unidad[\s\S]*36\.000/);
+});
+
+caso('Cerrar y abrir el catálogo conserva el filtro y el pedido, y una recarga vuelve a mostrarlo', async (nav, base) => {
+  const { pagina, errores } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  const cerrar = pagina.getByRole('button', {name:'Cerrar catálogo'});
+  const abrirLista = pagina.getByRole('button', {name:'Abrir catálogo'});
+  const resultados = pagina.locator('#catalogo-resultados');
+  assert.ok(await resultados.isVisible());
+  await pagina.locator('#filtro-categoria').selectOption('Panificados');
+  await sumar(pagina, '105');
+  await cerrar.click();
+  assert.ok(await resultados.isHidden());
+  assert.equal(await abrirLista.getAttribute('aria-expanded'), 'false');
+  assert.ok(await pagina.locator('#preguntas-frecuentes').isVisible());
+  await abrirLista.press('Enter');
+  assert.equal(await pagina.locator('#filtro-categoria').inputValue(), 'Panificados');
+  assert.equal(await pagina.locator('#carrito-cuenta').textContent(), '1');
+  await cerrar.click();
+  await pagina.reload();
+  await esperarCatalogo(pagina);
+  assert.equal(await cerrar.getAttribute('aria-expanded'), 'true');
+  await cerrar.click();
+  await pagina.getByRole('link', {name:'Ver catálogo'}).click();
+  assert.ok(await resultados.isVisible());
+  await cerrar.click();
+  await pagina.getByRole('button', {name:'Panificados', exact:true}).click();
+  assert.ok(await resultados.isVisible());
+  await cerrar.click();
+  await pagina.locator('#buscar').fill('pan');
+  await pagina.locator('#grilla .pieza').first().waitFor();
+  assert.deepStrictEqual(await pagina.locator('#grilla .pieza-nombre').allTextContents(), ['Pan de campo']);
+  assert.deepStrictEqual(errores, []);
 });
 
 caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido desde destacados', async (nav, base) => {

@@ -53,7 +53,7 @@
   } catch (e) { /* sin localStorage: manda la preferencia del sistema */ }
 })();
 </script>
-<link rel="stylesheet" href="assets/css/inicio.css?v=65">
+<link rel="stylesheet" href="assets/css/inicio.css?v=66">
 </head>
 <body>
 
@@ -94,7 +94,7 @@
 <section class="portada" id="inicio" aria-labelledby="banner-titulo">
   <img class="portada-foto" src="assets/img/reparto.webp" alt="" fetchpriority="high">
   <div class="portada-cuerpo">
-    <span class="atencion" id="atencion">Horarios de retiro</span>
+    <div class="atencion" id="atencion"><span id="estado-retiro">Horarios de retiro</span> <span id="detalle-retiro"></span></div>
     <h1 id="banner-titulo" tabindex="-1">Tu pedido, en camino</h1>
     <p>Somos una distribuidora de alimentos de Santa Fe. Abastecemos comercios, cocinas y hogares de la zona.</p>
     <div class="portada-acciones">
@@ -103,10 +103,10 @@
     </div>
   </div>
 </section>
-<section class="contenedor guia" id="como-comprar" aria-labelledby="comprar-titulo">
+<section class="contenedor guia panel-inicio" id="como-comprar" aria-labelledby="comprar-titulo">
   <div class="cabecera-seccion">
     <h2 id="comprar-titulo">Cómo comprar</h2>
-    <a href="#preguntas-frecuentes">Ayuda con tu pedido</a>
+    <a class="ayuda-pedido" href="#preguntas-frecuentes"><span aria-hidden="true">?</span>Ayuda con tu pedido</a>
   </div>
   <ol class="pasos-compra">
     <li><strong>Elegí tus productos</strong><span>Buscá por nombre o elegí una categoría.</span></li>
@@ -116,12 +116,9 @@
   <video id="video-compra" controls playsinline preload="none" aria-label="Cómo hacer un pedido en Marcial" hidden></video>
 </section>
 <section class="contenedor" id="catalogo-destacados" aria-labelledby="destacados-titulo">
-  <div id="destacados" class="destacados" hidden>
+  <div id="destacados" class="destacados panel-inicio" hidden>
     <div class="cabecera-seccion">
-      <div>
-        <h2 id="destacados-titulo">Los más pedidos</h2>
-        <button type="button" class="enlace alternar-destacados" id="alternar-destacados" aria-controls="destacados-pista" hidden>Ver recomendados por Marcial</button>
-      </div>
+      <h2 id="destacados-titulo">Los más pedidos</h2>
       <div class="controles-pista" id="dest-acciones" hidden>
         <button id="dest-anterior" type="button" aria-label="Productos anteriores" aria-controls="destacados-pista">←</button>
         <button id="dest-siguiente" type="button" aria-label="Productos siguientes" aria-controls="destacados-pista">→</button>
@@ -140,12 +137,15 @@
 <section class="contenedor entrada" id="catalogo-filtros" aria-labelledby="catalogo-titulo">
   <div class="cabecera-seccion">
     <h2 id="catalogo-titulo" tabindex="-1">Catálogo completo</h2>
+    <button type="button" class="alternar-catalogo" id="alternar-catalogo" aria-expanded="true" aria-controls="catalogo-resultados">
+      <span>Cerrar catálogo</span><svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-chevron-down"/></svg>
+    </button>
   </div>
   <button type="button" id="ver-todo" hidden>Ver todo el catálogo</button>
 </section>
 
 <!-- ===================== Filtros ===================== -->
-<div class="catalogo-resultados">
+<div class="catalogo-resultados" id="catalogo-resultados">
 <nav id="catalogo-controles" class="rail" aria-label="Filtros del catalogo">
   <!-- En el celular la categoria queda fija arriba al bajar; marca y orden se
        van con el scroll. -->
@@ -365,12 +365,12 @@
   "imports": {
     "./assets/js/contrato.js": "./assets/js/contrato.js?v=64",
     "./assets/js/atencion.js": "./assets/js/atencion.js?v=64",
-    "./assets/js/inicio.js": "./assets/js/inicio.js?v=65",
+    "./assets/js/inicio.js": "./assets/js/inicio.js?v=66",
     "./assets/js/pedido.js": "./assets/js/pedido.js?v=64"
   }
 }
 </script>
 <script src="config.js?v=64"></script>
-<script type="module" src="assets/js/app.js?v=65"></script>
+<script type="module" src="assets/js/app.js?v=66"></script>
 </body>
 </html>
