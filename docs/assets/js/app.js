@@ -838,15 +838,13 @@ import {
     }
     if (config.email) contactos.push({ etiqueta: config.email, url: 'mailto:' + config.email });
     if (config.instagram) contactos.push({ etiqueta: '@' + config.instagram, url: 'https://instagram.com/' + config.instagram });
-
+    if (config.direccion) contactos.push({ etiqueta: config.direccion, url: '' });
 
     $('pie-contacto').innerHTML = contactos.map(function (c) {
       return '<li>' + (c.url
         ? '<a href="' + escapar(c.url) + '">' + escapar(c.etiqueta) + '</a>'
         : escapar(c.etiqueta)) + '</li>';
     }).join('');
-
-
 
     if (config.whatsapp) $('cta-whatsapp').href = enlaceWhatsapp(null);
 
@@ -864,9 +862,6 @@ import {
     }
 
     var pastilla = $('pie-whatsapp');
-    var flotante = $('marcial-whatsapp');
-    flotante.hidden = !numero;
-    if (numero) flotante.href = enlaceContacto;
     pastilla.hidden = !numero;
     if (numero) {
       pastilla.href = enlaceContacto;
@@ -970,34 +965,6 @@ import {
   });
 
   var debounce = null;
-
-  var categoryCards = document.querySelectorAll('.preview-categories [data-category]');
-
-  function showCatalog(category) {
-    if (!estado.datos) return;
-    clearTimeout(debounce);
-    estado.filtro = { texto: '', categoria: category, marca: '' };
-    $('buscar').value = '';
-    $('filtro-marca').value = '';
-    $('filtro-categoria').value = category;
-    escribirBusquedaEnUrl('');
-    dibujar();
-    $('catalogo-titulo').focus({ preventScroll: true });
-    var controles = $('catalogo-controles');
-    var destino = controles.getClientRects().length ? controles : controles.querySelector('.rail-categoria');
-    destino.scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
-  }
-
-  categoryCards.forEach(function (card) {
-    card.addEventListener('click', function () {
-      var category = card.dataset.category;
-      if (Array.from($('filtro-categoria').options).some(function (option) {
-        return option.value === category;
-      })) showCatalog(category);
-    });
-  });
-
-
   $('buscar').addEventListener('input', function (evento) {
     clearTimeout(debounce);
     var valor = evento.target.value;
@@ -1264,13 +1231,6 @@ import {
   }
 
   function dibujar() {
-    $('catalogo-destacados').hidden = Boolean(
-      estado.filtro.categoria || estado.filtro.marca || estado.filtro.texto.trim()
-    );
-    categoryCards.forEach(function (card) {
-      if (!card.dataset.category) return;
-      card.setAttribute('aria-pressed', String(card.dataset.category === estado.filtro.categoria));
-    });
     estado.visibles = filtrar();
     $('estado-vacio').hidden = estado.visibles.length > 0;
 
@@ -1287,7 +1247,7 @@ import {
   // Destacados
   // -------------------------------------------------------------------------
 
-  var CUANTOS_DESTACADOS = 5;
+  var CUANTOS_DESTACADOS = 8;
 
   /**
    * El carrusel admite una seleccion comercial en destacados_catalogo (JSON
@@ -1316,7 +1276,7 @@ import {
     return elegidos.concat(disponibles.filter(function (p) { return !usados[p.id]; }));
   }
 
-  /** Selección general para la entrada al catálogo. */
+  /** El carrusel no cambia al filtrar: es una seleccion del catalogo entero. */
   function dibujarDestacados() {
     var seccion = $('destacados');
     if (!seccion) return;
@@ -1332,7 +1292,8 @@ import {
         ? '<img src="' + urlImagen(p.imagenes[0]) + '" alt="' + escapar(p.nombre) +
           '" loading="lazy" data-alterna="' + urlImagenAlterna(p.imagenes[0]) + '">'
         : '';
-      var precio = precioParaCompra(p);
+      var precio = mostrarPrecios() && p.precio !== null && p.precio !== undefined && p.precio !== ''
+        ? escapar(formatearPrecio(p.precio, p.moneda)) : '';
 
       return '' +
         '<article class="dest" data-id="' + escapar(p.id) + '">' +
@@ -1341,13 +1302,116 @@ import {
           (pedidosActivos() ? '<div class="dest-sumar">' + mando(p) + '</div>' : '') +
           '<div class="dest-cuerpo">' +
             '<button class="dest-nom" type="button">' + escapar(p.nombre) + '</button>' +
-            (precio ? '<div class="dest-precio">' + precio.principal + '<span class="precio-unidad-etiqueta">por ' + precio.unidad + '</span>' +
-              (precio.detalle ? '<span class="precio-aclaracion">' + precio.detalle + '</span>' : '') + '</div>' : '') +
+            '<div class="dest-precio">' + precio + '</div>' +
           '</div>' +
         '</article>';
     }
 
-    $('destacados-pista').innerHTML = lista.map(tarjeta).join('');
+    // La lista va dos veces. El carrusel avanza solo y al llegar a la mitad
+    // vuelve al principio: como lo que se ve ahi es identico a lo que hay al
+    // principio, el salto no se nota. La segunda copia queda fuera del alcance
+    // del teclado y de los lectores de pantalla, que no tienen por que
+    // recorrer dos veces los mismos ocho productos.
+    var pista = $('destacados-pista');
+    pista.innerHTML = lista.map(tarjeta).join('');
+    var copia = document.createElement('div');
+    copia.innerHTML = lista.map(tarjeta).join('');
+    Array.prototype.forEach.call(copia.children, function (nodo) {
+      nodo.setAttribute('aria-hidden', 'true');
+      nodo.classList.add('dest-copia');
+      Array.prototype.forEach.call(nodo.querySelectorAll('button, input'), function (control) {
+        control.tabIndex = -1;
+      });
+    });
+    while (copia.firstChild) pista.appendChild(copia.firstChild);
+  }
+
+  /**
+   * El carrusel avanza solo, despacio y en linea recta: es movimiento
+   * constante, no una entrada ni una salida.
+   *
+   * Va por requestAnimationFrame y no por una animacion CSS porque tiene que
+   * compartir la posicion con el arrastre a mano y con la rueda, que trabajan
+   * sobre scrollLeft. Si el navegador no compone frames el carrusel se queda
+   * quieto y se sigue pudiendo arrastrar: la falla es que no se mueve, nunca
+   * que se rompe.
+   */
+  var PIXELES_POR_SEGUNDO = 22;
+
+  function marquesina(el) {
+    if (!el || quietud.matches) return;   // con movimiento reducido, quieto
+
+    var pos = 0, puesto = 0, ultimo = 0;
+    var motivos = Object.create(null);
+    var soltarRueda = null;
+
+    function frenar(motivo) { motivos[motivo] = true; }
+    function soltar(motivo) { delete motivos[motivo]; }
+
+    function quieto() {
+      if (document.hidden) return true;
+      // Mirar un producto es motivo suficiente para que nada se mueva
+      if (estado.fichaActual || estado.pedidoAbierto) return true;
+      for (var k in motivos) return true;
+      return false;
+    }
+
+    el.addEventListener('pointerenter', function () { frenar('puntero'); });
+    el.addEventListener('pointerleave', function () { soltar('puntero'); });
+    el.addEventListener('pointerdown', function () { frenar('toque'); });
+    window.addEventListener('pointerup', function () { soltar('toque'); });
+    window.addEventListener('pointercancel', function () { soltar('toque'); });
+    el.addEventListener('focusin', function () { frenar('foco'); });
+    el.addEventListener('focusout', function () { soltar('foco'); });
+    el.addEventListener('arrastre:inicio', function () { frenar('arrastre'); });
+    el.addEventListener('arrastre:fin', function () { soltar('arrastre'); });
+    el.addEventListener('wheel', function () {
+      frenar('rueda');
+      clearTimeout(soltarRueda);
+      soltarRueda = setTimeout(function () { soltar('rueda'); }, 900);
+    }, { passive: true });
+
+    // [AUDITORIA H16] Fuera de pantalla o con la pestania oculta el ciclo se
+    // apaga del todo (no se piden fotogramas) y se retoma al volver.
+    var aLaVista = true, corriendo = false;
+
+    function arrancar() {
+      if (corriendo || !aLaVista || document.hidden) return;
+      corriendo = true;
+      ultimo = 0;
+      requestAnimationFrame(paso);
+    }
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entradas) {
+        aLaVista = entradas[entradas.length - 1].isIntersecting;
+        arrancar();
+      }).observe(el);
+    }
+    document.addEventListener('visibilitychange', arrancar);
+
+    function paso(ahora) {
+      if (!aLaVista || document.hidden) { corriendo = false; return; }
+      requestAnimationFrame(paso);
+
+      var dt = ultimo ? Math.min(ahora - ultimo, 50) : 0;   // pestania dormida: no saltar
+      ultimo = ahora;
+      if (!dt || quieto()) return;
+
+      var mitad = el.scrollWidth / 2;
+      if (mitad <= 0) return;
+
+      // Si la posicion real se aparto de la ultima que dejamos, la movio el
+      // usuario: se retoma desde donde la dejo.
+      if (Math.abs(el.scrollLeft - puesto) > 1) pos = el.scrollLeft;
+
+      pos += PIXELES_POR_SEGUNDO * dt / 1000;
+      if (pos >= mitad) pos -= mitad;
+      el.scrollLeft = pos;
+      puesto = el.scrollLeft;
+    }
+
+    arrancar();
   }
 
   /** Abrir la ficha o sumar al pedido desde el carrusel. */
@@ -1383,21 +1447,6 @@ import {
    * Una pieza del catalogo. A proposito muestra solo foto, nombre y precio:
    * el resto de los datos vive en la ficha.
    */
-
-  function precioParaCompra(p) {
-    if (!mostrarPrecios() || p.precio === null || p.precio === undefined || p.precio === '') return null;
-    var unidad = unidadDe(p, 1);
-    var principal = formatearPrecio(precioDeLinea(p), p.moneda);
-    var detalle = '';
-    if (soloPorCaja(p)) {
-      detalle = 'Caja de ' + contenidoCaja(p) + ' · ' + formatearPrecio(p.precio, p.moneda) +
-        (p.unidadPrecio === 'kg' ? ' por kg' : ' por unidad');
-    } else if (seCuentaPorCaja(p) && p.unidadesCaja > 1) {
-      detalle = 'Caja de ' + p.unidadesCaja + ' unidades';
-    }
-    return { principal: escapar(principal), unidad: escapar(unidad), detalle: escapar(detalle) };
-  }
-
   function pieza(p) {
     var senias = '';
     if (p.destacado || p.masVendido) senias += '<span class="senia senia-destacado">Destacado</span>';
@@ -1409,7 +1458,8 @@ import {
         '" loading="lazy" data-alterna="' + urlImagenAlterna(p.imagenes[0]) + '">'
       : '';
 
-    var precio = precioParaCompra(p);
+    var precio = mostrarPrecios() && p.precio !== null && p.precio !== undefined && p.precio !== ''
+      ? escapar(formatearPrecio(p.precio, p.moneda)) : '';
 
     var meta = [];
     if (p.marca) meta.push(escapar(p.marca));
@@ -1433,9 +1483,10 @@ import {
         // Precio y boton en la misma fila: el ojo baja una sola vez
         '<div class="pieza-pie">' +
           '<div class="pieza-precios">' +
-            (precio ? '<span class="pieza-precio">' + precio.principal + '</span>' +
-              '<span class="pieza-unit"><span class="precio-unidad-etiqueta">por ' + precio.unidad + '</span>' +
-              (precio.detalle ? '<span class="precio-aclaracion">' + precio.detalle + '</span>' : '') + '</span>' : '') +
+            '<span class="pieza-precio">' + precio + '</span>' +
+            (precio ? '<span class="pieza-unit">' + (soloPorCaja(p)
+              ? 'por ' + (p.unidadPrecio === 'kg' ? 'kg' : 'unidad') + ' &middot; se pide por caja de ' + contenidoCaja(p)
+              : 'por ' + escapar(unidadDe(p, 1))) + '</span>' : '') +
           '</div>' +
           (pedidosActivos() ? '<div class="pieza-mando">' + mando(p) + '</div>' : '') +
         '</div>' +
@@ -1643,11 +1694,23 @@ import {
     if (p.marca) sub.push(p.marca);
     $('ficha-sub').textContent = sub.join(' / ');
 
-    var precio = precioParaCompra(p);
-    $('ficha-precio').innerHTML = precio
-      ? precio.principal + '<span class="precio-unidad-etiqueta">por ' + precio.unidad + '</span>' +
-        (precio.detalle ? '<small>' + precio.detalle + '</small>' : '')
-      : '';
+    var precio = '';
+    if (mostrarPrecios() && p.precio !== null && p.precio !== undefined && p.precio !== '') {
+      precio = escapar(formatearPrecio(p.precio, p.moneda));
+      if (soloPorCaja(p)) {
+        precio += '<small>por ' + (p.unidadPrecio === 'kg' ? 'kilo' : 'unidad') + '. Se pide por caja de ' +
+          contenidoCaja(p) + ': ' + escapar(formatearPrecio(precioDeLinea(p), p.moneda)) + '</small>';
+      } else if (p.unidadPrecio === 'unidad' && p.unidadesCaja > 1) {
+        precio += '<small>por unidad. Caja de ' + p.unidadesCaja + ': ' +
+          escapar(formatearPrecio(p.precio * p.unidadesCaja, p.moneda)) + '</small>';
+      } else if (p.unidadPrecio === 'kg') {
+        precio += '<small>por kilo</small>';
+      } else if (seCuentaPorCaja(p) && p.unidadesCaja > 1) {
+        precio += '<small>' + escapar(formatearPrecio(p.precio / p.unidadesCaja, p.moneda)) +
+          ' por unidad, caja de ' + p.unidadesCaja + '</small>';
+      }
+    }
+    $('ficha-precio').innerHTML = precio;
 
     var specs = [];
     if (p.presentacion) specs.push(['Presentacion', p.presentacion]);
@@ -2689,135 +2752,12 @@ import {
   }
 
   aplicarTema(esOscuro());
-
   registrarServiceWorker();
   seguirSeccion();
   arrastrable($('destacados-pista'), false);   // sin rueda: esta arriba y no debe trabar el scroll de la pagina
-
+  marquesina($('destacados-pista'));
   recuperarPedido();
   recordarCliente();
   leerBusquedaDeUrl();
   iniciar();
 })();
-
-document.querySelectorAll('.marcial-ticker').forEach((ticker) => {
-  const button = ticker.querySelector('.ticker-toggle');
-  button.addEventListener('click', () => {
-    const paused = ticker.classList.toggle('ticker-paused');
-    button.setAttribute('aria-pressed', String(paused));
-    button.querySelector('span').textContent = paused ? '▶' : 'Ⅱ';
-  });
-});
-
-const faqPanel = document.querySelector('#preguntas-frecuentes');
-document.querySelector('#menu-preguntas').addEventListener('click', () => {
-  faqPanel.open = true;
-});
-if (location.hash === '#preguntas-frecuentes') faqPanel.open = true;
-
-const assistantDialog = document.querySelector('#assistant-dialog');
-const assistantOpen = document.querySelector('#assistant-open');
-const assistantDetail = document.querySelector('#assistant-detail');
-const assistantWhatsApp = document.querySelector('#assistant-whatsapp');
-const assistantAnswers = {
-  pedido: {
-    message: 'Elegí los productos en el catálogo, revisá las cantidades en «Pedido» y envialo por WhatsApp. Te confirmamos disponibilidad y total.',
-    text: 'Ver catálogo',
-    link: '#catalogo-filtros',
-  },
-  envios: {
-    message: 'Hacemos envíos gratis de lunes a sábado desde $50.000 a Santa Fe, Colastiné, Rincón, Arroyo Leyes, Santo Tomé y Sauce Viejo.',
-    text: 'Ver preguntas frecuentes',
-    link: '#preguntas-frecuentes',
-  },
-  retiro: {
-    message: 'Podés retirar en Marcial Candioti 2957, Santa Fe, de 8:30 a 17:00 h. Para retiro, no hay mínimo de compra.',
-    text: 'Ver mapa de retiro',
-    link: '#contacto',
-  },
-};
-assistantOpen.addEventListener('click', () => {
-  const contact = document.querySelector('#marcial-whatsapp');
-  assistantWhatsApp.hidden = contact.hidden;
-  if (!contact.hidden) assistantWhatsApp.href = contact.href;
-  assistantDialog.showModal();
-});
-document.querySelector('#assistant-close').addEventListener('click', () => assistantDialog.close());
-assistantDetail.addEventListener('click', (event) => {
-  const target = document.querySelector(assistantDetail.getAttribute('href'));
-  if (!target) return;
-  event.preventDefault();
-  assistantDialog.close();
-  if (target instanceof HTMLDetailsElement) target.open = true;
-  history.replaceState(null, '', assistantDetail.getAttribute('href'));
-  requestAnimationFrame(() => {
-    target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-  });
-});
-const quickQuestions = assistantDialog.querySelectorAll('[data-answer]');
-quickQuestions.forEach((question) => {
-  question.addEventListener('click', () => {
-    const answer = assistantAnswers[question.dataset.answer];
-    document.querySelector('#assistant-message').textContent = answer.message;
-    assistantDetail.textContent = answer.text;
-    assistantDetail.href = answer.link;
-    quickQuestions.forEach((button) => button.setAttribute('aria-pressed', String(button === question)));
-  });
-});
-
-const featured = document.querySelector('#destacados');
-const featuredTrack = document.querySelector('#destacados-pista');
-const featuredPause = document.querySelector('#destacados-pausa');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let resumeFeaturedAt = 0;
-
-function syncFeaturedMotion() {
-  featuredPause.hidden = reducedMotion.matches;
-}
-syncFeaturedMotion();
-reducedMotion.addEventListener('change', syncFeaturedMotion);
-
-featuredPause.addEventListener('click', () => {
-  const paused = featuredPause.getAttribute('aria-pressed') === 'true';
-  featuredPause.setAttribute('aria-pressed', String(!paused));
-  featuredPause.querySelector('span').textContent = paused ? 'Ⅱ' : '▶';
-});
-
-featuredTrack.addEventListener('pointerdown', () => {
-  resumeFeaturedAt = Date.now() + 8000;
-}, { passive: true });
-
-setInterval(() => {
-  if (document.hidden || reducedMotion.matches || featured.hidden ||
-      featuredPause.getAttribute('aria-pressed') === 'true' ||
-      featuredTrack.matches(':hover, :focus-within') || Date.now() < resumeFeaturedAt) return;
-
-  const bounds = featuredTrack.getBoundingClientRect();
-  if (bounds.height === 0 || bounds.bottom < 0 || bounds.top >= innerHeight) return;
-
-  const cards = featuredTrack.querySelectorAll('.dest');
-  if (cards.length < 2) return;
-  const step = cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left;
-  const maxScroll = featuredTrack.scrollWidth - featuredTrack.clientWidth;
-  if (step <= 0 || maxScroll <= 0) return;
-
-  const offset = featuredTrack.scrollLeft;
-  if (offset >= maxScroll - 2) featuredTrack.scrollTo({ left: 0, behavior: 'instant' });
-  else featuredTrack.scrollTo({ left: Math.min(offset + step, maxScroll), behavior: 'smooth' });
-}, 4600);
-
-if ('IntersectionObserver' in window) {
-  const introObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add('marcial-reveal');
-      introObserver.unobserve(entry.target);
-    });
-  }, { threshold: 0.16 });
-
-  document.querySelectorAll('[data-reveal]').forEach((section) => {
-    introObserver.observe(section);
-  });
-}
