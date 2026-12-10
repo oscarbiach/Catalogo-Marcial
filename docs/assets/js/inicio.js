@@ -53,6 +53,35 @@ export function configurarInicio(config, enlaceContacto, atencion) {
   }
 }
 
+export function iniciarVideoCompra(src) {
+  if (!src) return;
+  const video = porId('video-compra');
+  const control = porId('control-video-compra');
+  const texto = porId('texto-video-compra');
+
+  function actualizar() {
+    const viendo = !video.paused && !video.ended && !video.error;
+    const accion = video.error ? 'Reintentar' : video.ended ? 'Volver a ver' : '';
+    texto.textContent = accion;
+    texto.hidden = !accion;
+    control.toggleAttribute('data-reproduciendo', viendo);
+    const nombre = accion || (viendo ? 'Pausar' : video.currentTime > 0 ? 'Continuar' : 'Reproducir');
+    control.setAttribute('aria-label', nombre + ' guía de compra');
+  }
+  for (const evento of ['play', 'pause', 'ended', 'error']) video.addEventListener(evento, actualizar);
+  control.addEventListener('click', async () => {
+    if (video.error) video.load();
+    if (!video.paused && !video.ended) {
+      video.pause();
+      return;
+    }
+    if (video.ended) video.currentTime = 0;
+    try { await video.play(); } catch { actualizar(); }
+  });
+  video.src = src;
+  porId('reproductor-compra').hidden = false;
+}
+
 export function iniciarPortada(quietud) {
   let reloj;
   function programarHora() {

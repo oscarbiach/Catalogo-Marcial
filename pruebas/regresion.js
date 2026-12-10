@@ -657,7 +657,8 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
     const guia = pagina.locator('#como-comprar video');
     assert.ok(await guia.isVisible());
     assert.equal(await guia.getAttribute('src'), 'assets/img/guia.mp4?v=2');
-    assert.ok(await guia.evaluate(v => v.controls && v.playsInline && !v.autoplay));
+    assert.ok(await guia.evaluate(v => !v.controls && v.playsInline && !v.autoplay));
+    assert.ok(await pagina.getByRole('button', { name: 'Reproducir guía de compra' }).isVisible());
     await pagina.locator('#como-comprar a').click();
     assert.ok(pagina.url().endsWith('#preguntas-frecuentes'));
     assert.equal(await pagina.locator('#whatsapp-flotante').getAttribute('href'), await pagina.locator('#pie-whatsapp').getAttribute('href'));
