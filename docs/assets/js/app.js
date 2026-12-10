@@ -16,7 +16,7 @@ import {
   seCuentaPorCaja, totalPedido,
 } from './pedido.js';
 import { leerAtencion, condiciones } from './atencion.js';
-import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './inicio.js';
+import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coincideRubro } from './inicio.js';
 
 (function () {
   'use strict';
@@ -2803,10 +2803,7 @@ import { iniciarPortada, configurarInicio, rubroValido, coincideRubro } from './
   iniciarPortada(quietud);
   configurarInicio({}, '', atencion);
   registrarServiceWorker();
-  if (CFG.VIDEO_COMO_COMPRAR) {
-    $('video-compra').src = CFG.VIDEO_COMO_COMPRAR;
-    $('video-compra').hidden = false;
-  }
+  iniciarVideoCompra(CFG.VIDEO_COMO_COMPRAR);
   arrastrable($('destacados-pista'), false);   // sin rueda: esta arriba y no debe trabar el scroll de la pagina
 
   recuperarPedido();

@@ -53,7 +53,7 @@
   } catch (e) { /* sin localStorage: manda la preferencia del sistema */ }
 })();
 </script>
-<link rel="stylesheet" href="assets/css/inicio.css?v=66">
+<link rel="stylesheet" href="assets/css/inicio.css?v=69">
 </head>
 <body>
 
@@ -113,7 +113,15 @@
     <li><strong>Revisá tu pedido</strong><span>Ajustá las cantidades y elegí envío o retiro.</span></li>
     <li><strong>Enviá por WhatsApp</strong><span>Mandanos el detalle y coordinamos el pago y la entrega.</span></li>
   </ol>
-  <video id="video-compra" controls playsinline preload="none" poster="assets/img/guia.jpg?v=2" aria-label="Cómo hacer un pedido en Marcial" hidden></video>
+  <div class="video-guia" id="reproductor-compra" hidden>
+    <video id="video-compra" playsinline preload="none" poster="assets/img/guia.jpg?v=2" aria-label="Cómo hacer un pedido en Marcial"></video>
+    <button class="video-guia-control" id="control-video-compra" type="button" aria-controls="video-compra" aria-label="Reproducir guía de compra">
+      <span class="video-guia-mando" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M6 3.5a1 1 0 0 1 1.5-.86l14 8.5a1 1 0 0 1 0 1.72l-14 8.5A1 1 0 0 1 6 20.5z"/></svg>
+        <span id="texto-video-compra" hidden></span>
+      </span>
+    </button>
+  </div>
 </section>
 <section class="contenedor" id="catalogo-destacados" aria-labelledby="destacados-titulo">
   <div id="destacados" class="destacados panel-inicio" hidden>
@@ -365,12 +373,12 @@
   "imports": {
     "./assets/js/contrato.js": "./assets/js/contrato.js?v=64",
     "./assets/js/atencion.js": "./assets/js/atencion.js?v=64",
-    "./assets/js/inicio.js": "./assets/js/inicio.js?v=66",
+    "./assets/js/inicio.js": "./assets/js/inicio.js?v=69",
     "./assets/js/pedido.js": "./assets/js/pedido.js?v=64"
   }
 }
 </script>
 <script src="config.js?v=68"></script>
-<script type="module" src="assets/js/app.js?v=67"></script>
+<script type="module" src="assets/js/app.js?v=69"></script>
 </body>
 </html>
