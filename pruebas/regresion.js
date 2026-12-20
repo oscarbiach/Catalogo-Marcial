@@ -59,6 +59,12 @@ function servidor() {
       const ruta = path.join(RAIZ, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
       if (!ruta.startsWith(RAIZ) || !fs.existsSync(ruta)) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': TIPOS[path.extname(ruta)] || 'application/octet-stream' });
+      // Las pruebas del registro directo usan la RPC simulada, sin llamar a Cloudflare.
+      // H03 activa el widget con su propia clave y simula la Edge Function.
+      if (ruta === path.join(RAIZ, 'config.js')) {
+        res.end(fs.readFileSync(ruta, 'utf8') + "\nwindow.CATALOGO_CONFIG.TURNSTILE = { siteKey: '' };");
+        return;
+      }
       fs.createReadStream(ruta).pipe(res);
     });
     s.listen(0, '127.0.0.1', () => listo(s));
