@@ -106,6 +106,20 @@ async function abrir(navegador, base, opciones) {
 
 const casos = [];
 function caso(nombre, fn) { casos.push({ nombre, fn }); }
+caso('La política de scripts coincide con el tema y el mapa de módulos', async () => {
+  const { createHash } = require('node:crypto');
+  const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8').replace(/\r\n?/g, '\n');
+  const meta = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(meta && meta.index < html.indexOf('<script'), 'Falta la política antes de los scripts');
+  const directivas = meta[1].split(';').map(d => d.trim());
+  const hashes = Array.from(html.matchAll(/<script(?: type="importmap")?>([\s\S]*?)<\/script>/g),
+    m => "'sha256-" + createHash('sha256').update(m[1]).digest('base64') + "'");
+  assert.equal(hashes.length, 2);
+  assert.equal(directivas.find(d => d.startsWith('script-src ')),
+    "script-src 'self' https://challenges.cloudflare.com " + hashes.join(' '));
+  for (const d of ['base-uri', 'form-action', 'object-src']) assert.ok(directivas.includes(d + " 'none'"));
+});
+
 
 async function sumar(pagina, id, veces) {
   for (let i = 0; i < (veces || 1); i++) {
