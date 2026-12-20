@@ -149,7 +149,7 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
     await pagina.reload();
     const tarjeta = pagina.locator('.pieza[data-id="foto-prueba"]');
     const foto = tarjeta.locator('img');
-    await foto.scrollIntoViewIfNeeded();
+    await foto.evaluate(img => img.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await esperarFoto('.pieza[data-id="foto-prueba"] img', original);
     await tarjeta.locator('.pieza-nombre').click();
     await esperarFoto('#ficha-img', original);
@@ -158,7 +158,7 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
     await pagina.route(original, r => r.abort());
     await pagina.route(respaldo, r => r.fulfill({ contentType: 'image/png', body: png }));
     await pagina.reload();
-    await foto.scrollIntoViewIfNeeded();
+    await foto.evaluate(img => img.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await esperarFoto('.pieza[data-id="foto-prueba"] img', respaldo);
   } finally {
     await contexto.close();
