@@ -12,7 +12,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import {
   ESQUEMA_CACHE, normalizar, redondear2, comoNumero, comoBooleano,
-  normalizarCatalogo, aplicarReglasCaja, tienePropia, textoBienFormado,
+  normalizarCatalogo, aplicarReglasCaja, tienePropia, textoBienFormado, coincidePalabra,
 } from '../../docs/assets/js/contrato.js';
 import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea, seCuentaPorCaja, totalPedido, conRecargo,
@@ -158,6 +158,26 @@ caso('Monedas mezcladas: total a confirmar (H10)', () => {
   const [p105, , p300] = normalizarCatalogo(crudo(), 'supabase').productos;
   const t = totalPedido([{ producto: p105, cantidad: 1, subtotal: 32480 }, { producto: p300, cantidad: 1, subtotal: 500 }]);
   assert.strictEqual(t.total, null);
+});
+
+caso('Buscador: encuentra aunque este escrito distinto o en plural', () => {
+  const buscar = (nombre, texto) => {
+    const p = normalizarCatalogo({ ok: true, config: {}, productos: [{ id: '1', nombre }] }, 'supabase').productos[0];
+    return normalizar(texto).split(/\s+/).every((w) => coincidePalabra(p, w));
+  };
+  const si = [
+    ['Mozzarella La Paulina', 'muzzarella'], ['Muzarela en barra', 'mozzarella'], ['Muzzarella', 'musarela'],
+    ['Hamburguesa clásica', 'hamburguesas'], ['Hamburguesa clásica', 'hamburgesa'], ['Salame Milán', 'salames'],
+    ['Salames surtidos', 'salame'], ['Pan de campo', 'panes'], ['Jamón cocido', 'jamones cosido'],
+    ['Queso cheddar', 'chedar'], ['Aceite de girasol', 'aseites girasol'], ['Vino tinto', 'bino'],
+    ['Mayonesa', 'yones'], ['Vasos 10cm', '10cm'], ['Balde 5 kg', 'baldes'],
+  ];
+  const no = [
+    ['Salame Milán', 'sales'], ['Salsa golf', 'sales'], ['Queso cremoso', 'cremona'], ['Aceite de girasol', 'aceituna'],
+    ['Hielo', 'cielo'], ['Panceta ahumada', 'panes'], ['Mayonesa', 'mostaza'], ['Pan de campo', 'zz'],
+  ];
+  si.forEach(([n, t]) => assert.ok(buscar(n, t), t + ' deberia encontrar ' + n));
+  no.forEach(([n, t]) => assert.ok(!buscar(n, t), t + ' no deberia encontrar ' + n));
 });
 
 let fallas = 0;

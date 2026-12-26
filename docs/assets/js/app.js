@@ -10,7 +10,7 @@
 import {
   ESQUEMA_CACHE, normalizar, redondear2, comoTexto, comoNumero,
   normalizarCatalogo, aplicarReglasCaja,
-  tienePropia, textoBienFormado,
+  tienePropia, textoBienFormado, coincidePalabra,
 } from './contrato.js';
 import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea,
@@ -1130,7 +1130,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       if (estado.filtro.marca && p.marca !== estado.filtro.marca) return false;
       if (!palabras.length) return true;
       // [AUDITORIA H16] heno viene normalizado de normalizarCatalogo.
-      return palabras.every(function (palabra) { return p.heno.indexOf(palabra) > -1; });
+      return palabras.every(function (palabra) { return coincidePalabra(p, palabra); });
     });
 
     if (estado.orden === 'nombre') {
