@@ -135,7 +135,7 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
   const idFoto = 'foto-nueva-con-alfa';
   const producto = { ...filasSupabase()[0], id: 'foto-prueba', nombre: 'Producto de prueba', imagenes: [idFoto] };
   const { pagina, contexto } = await abrir(nav, base, { extra: [producto] });
-  const original = 'https://lh3.googleusercontent.com/d/' + idFoto + '=s0';
+  const original = 'https://lh3.googleusercontent.com/d/' + idFoto + '=w1000-rw-v1';
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEElEQVR4nGNgQAb/GRj+AwAFDQH/OH1KHAAAAABJRU5ErkJggg==', 'base64');
   function esperarFoto(selector, url) {
     return pagina.waitForFunction(({ selector, url }) => {
