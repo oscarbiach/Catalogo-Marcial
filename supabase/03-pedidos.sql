@@ -3,7 +3,8 @@
 --
 --  Correr DESPUES de 01-catalogo.sql y 02-sincronizacion.sql, y ANTES de
 --  publicar el app.js que llama a registrar_pedido con p_ref.
---  Es seguro correrlo mas de una vez. No borra pedidos.
+--  Es seguro correrlo mas de una vez. No borra pedidos. Si 05-feteado.sql ya
+--  estaba aplicado, volver a correrlo despues de este.
 --
 --  Que cambia respecto de la version anterior (auditoria):
 --   H02  Idempotencia: cada intento logico de pedido trae un uuid (p_ref)

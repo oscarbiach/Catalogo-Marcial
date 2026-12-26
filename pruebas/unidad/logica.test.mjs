@@ -9,12 +9,13 @@
  * registrar_pedido: si el navegador y la base dejan de coincidir, falla.
  */
 import assert from 'node:assert';
+import fs from 'node:fs';
 import {
   ESQUEMA_CACHE, normalizar, redondear2, comoNumero, comoBooleano,
   normalizarCatalogo, aplicarReglasCaja, tienePropia, textoBienFormado,
 } from '../../docs/assets/js/contrato.js';
 import {
-  unidadDe, soloPorCaja, contenidoCaja, precioDeLinea, seCuentaPorCaja, totalPedido,
+  unidadDe, soloPorCaja, contenidoCaja, precioDeLinea, seCuentaPorCaja, totalPedido, conRecargo,
 } from '../../docs/assets/js/pedido.js';
 
 const casos = [];
@@ -36,6 +37,25 @@ caso('redondear2 igual que round(numeric, 2) de Postgres', () => {
   assert.strictEqual(redondear2(2.675), 2.68);
   assert.strictEqual(redondear2(-1.005), -1.01);
   assert.strictEqual(redondear2(32480), 32480);
+});
+
+caso('conRecargo redondea igual que la base y la regla de feteado es la misma', () => {
+  // Mismos casos que pruebas/sql/feteado.sql
+  assert.strictEqual(conRecargo(1.9, 15), 2.19);
+  assert.strictEqual(conRecargo(23415, 15), 26927.25);
+  assert.strictEqual(conRecargo(14287, 15), 16430.05);
+  for (let c = 1; c < 200000; c++) {
+    assert.strictEqual(conRecargo(c / 100, 15), Math.floor((c * 115 + 50) / 100) / 100);
+  }
+  const leer = (ruta) => fs.readFileSync(new URL('../../' + ruta, import.meta.url), 'utf8');
+  const window = {};
+  new Function('window', leer('docs/config.js'))(window);
+  const regla = window.CATALOGO_CONFIG.FETEADO;
+  const sql = leer('supabase/05-feteado.sql');
+  assert.strictEqual(Number(/c_recargo_feteado\s+constant numeric\(5,2\) := (\d+)/.exec(sql)[1]), Math.round(regla.recargo * 100));
+  const condicion = regla.contiene.map((t) => "n like '%" + t + "%'")
+    .concat(regla.excluye.map((t) => "n not like '%" + t + "%'")).join(' and ');
+  assert.ok(sql.includes('select ' + condicion + '\n'), 'La regla de 05-feteado.sql no coincide con config.js');
 });
 
 caso('normalizar quita acentos y mayusculas', () => {

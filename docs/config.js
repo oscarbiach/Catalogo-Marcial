@@ -69,6 +69,8 @@ window.CATALOGO_CONFIG = {
   // Servicio de feteado: solo para estos productos (misma regla de nombre que
   // OBSERVACIONES; "fetas" deja afuera la que ya viene feteada). Suma `recargo`
   // al precio por kg y el mensaje de WhatsApp aclara si va feteada o no.
+  // La base aplica su propia regla y recargo (supabase/05-feteado.sql): si
+  // cambia algo aca, cambiarlo tambien ahi o los totales no van a coincidir.
   FETEADO: { contiene: ['panceta'], excluye: ['chips', 'fetas'], recargo: 0.15 },
 
   // El catalogo guardado se muestra al instante y se refresca en cada visita.

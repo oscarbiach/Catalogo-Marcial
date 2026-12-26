@@ -67,6 +67,15 @@ export function precioDeLinea(p) {
   return soloPorCaja(p) ? redondear2(p.precio * factorCaja(p)) : p.precio;
 }
 
+/**
+ * Precio con un recargo en porcentaje, redondeado a centavos. Hace la cuenta
+ * en centavos enteros para dar lo mismo que round(numeric, 2) de la base:
+ * 1.9 * 1.15 en coma flotante da 2.18 en lugar de 2.19.
+ */
+export function conRecargo(precio, porcentaje) {
+  return Math.round(Math.round(Number(precio + 'e2')) * (100 + porcentaje) / 100) / 100;
+}
+
 /** True si la cantidad del pedido de este producto se cuenta en cajas. */
 export function seCuentaPorCaja(p) {
   if (soloPorCaja(p)) return true;
