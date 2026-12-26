@@ -322,8 +322,8 @@
       <p class="pedido-codigo-ayuda" id="pedido-codigo-ayuda" aria-live="polite" hidden></p>
 
       <p class="alerta" id="pedido-largo" hidden>
-        El pedido es largo para el enlace: el mensaje sale resumido.
-        Mejor usá <strong>Copiar</strong> y pegalo en el chat.
+        Tu pedido es largo. <span id="pedido-largo-motivo"></span>
+        Para mandarlo completo, tocá <strong>Copiar</strong> y pegalo en el chat.
       </p>
 
       <div class="pedido-verificacion" id="pedido-verificacion"></div>
@@ -349,6 +349,10 @@
       </div>
       <h3 class="display">Pedido listo en WhatsApp</h3>
       <p id="enviado-detalle"></p>
+      <p class="alerta" id="enviado-largo" hidden>
+        <span id="enviado-largo-motivo"></span>
+        Volvé a tu pedido, tocá <strong>Copiar</strong> y pegalo en el chat.
+      </p>
       <p class="enviado-ref" id="enviado-ref"></p>
       <p id="enviado-registro" role="status" hidden></p>
       <button class="boton boton-ancho" id="enviado-nuevo" type="button">Empezar uno nuevo</button>
@@ -382,6 +386,6 @@
 }
 </script>
 <script src="config.js?v=71"></script>
-<script type="module" src="assets/js/app.js?v=71"></script>
+<script type="module" src="assets/js/app.js?v=77"></script>
 </body>
 </html>

@@ -2447,7 +2447,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    * Arma el texto del pedido. Detallado incluye cantidades y subtotales;
    * compacto, solo "2x Producto".
    */
-  function textoDelPedido(lineas, compacto, tope, sinCliente) {
+  function textoDelPedido(lineas, modo, tope, sinCliente) {
     var config = (estado.datos && estado.datos.config) || {};
     var conPrecios = mostrarPrecios();
     // [AUDITORIA H02] La referencia une el mensaje con el registro en la base.
@@ -2473,12 +2473,21 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     visibles.forEach(function (l) {
       var p = l.producto;
       var fet = admiteFeteado(p) ? (l.feteado ? 'Feteada (' + textoRecargo() + ')' : 'Sin fetear') : '';
-      if (compacto) { partes.push(l.cantidad + 'x ' + p.nombre + (fet ? ' - ' + fet.toLowerCase() : '')); return; }
+      var conSubtotal = conPrecios && l.subtotal !== null;
+      if (modo === 'compacto') { partes.push(l.cantidad + 'x ' + p.nombre + (fet ? ' - ' + fet.toLowerCase() : '')); return; }
+      if (modo === 'corto') {
+        var unidad = unidadDe(p, l.cantidad);
+        var cuanto = /^unidad/.test(unidad) ? l.cantidad + 'x ' : l.cantidad + ' ' + unidad + ' de ';
+        partes.push([cuanto + p.nombre, fet && fet.toLowerCase(),
+          // El espacio fijo del precio ocupa el doble en el enlace.
+          conSubtotal && formatearPrecio(l.subtotal, p.moneda).replace(/\s/g, ' ')].filter(Boolean).join(' - '));
+        return;
+      }
       var titulo = p.nombre + (p.sku ? ' (' + p.sku + ')' : '');
       var renglon = '   ' + l.cantidad + ' ' + unidadDe(p, l.cantidad);
       if (soloPorCaja(p)) renglon += ' de ' + contenidoCaja(p);
       else if (seCuentaPorCaja(p) && p.unidadesCaja > 1) renglon += ' de ' + p.unidadesCaja;
-      if (conPrecios && l.subtotal !== null) renglon += ' - ' + formatearPrecio(l.subtotal, p.moneda);
+      if (conSubtotal) renglon += ' - ' + formatearPrecio(l.subtotal, p.moneda);
       partes.push(titulo, renglon);
       if (fet) partes.push('   ' + fet);
     });
@@ -2488,6 +2497,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     }
 
     if (conPrecios) {
+      if (modo === 'compacto') partes.push('', '(Va sin precio por producto)');
       // El total es SIEMPRE el del pedido completo, aunque el detalle venga
       // recortado: mandar un total parcial haria cotizar de menos.
       if (beneficio && beneficio.tipo === 'descuento' && beneficio.importe !== null) {
@@ -2514,27 +2524,30 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    * el mayor numero de lineas que entra (busqueda binaria) y, si ni con una
    * linea alcanza, deja afuera los datos del cliente. Siempre devuelve un
    * texto que entra.
+   *
+   * Orden: completo; un renglon por producto con precio; lo mismo sin precio
+   * (`sinPrecios`); y si tampoco entra, `afuera` cuenta los que no se listan.
    */
   function textoQueEntra(lineas) {
     var cabe = function (t) { return encodeURIComponent(t).length <= LIMITE_URL; };
 
-    var detallado = textoDelPedido(lineas, false);
-    if (cabe(detallado)) return { texto: detallado, recortado: false };
+    var completo = ['detallado', 'corto'].map(function (modo) { return textoDelPedido(lineas, modo); }).filter(cabe)[0];
+    if (completo) return { texto: completo, sinPrecios: false, afuera: 0 };
 
-    var compacto = textoDelPedido(lineas, true);
-    if (cabe(compacto)) return { texto: compacto, recortado: false };
+    var compacto = textoDelPedido(lineas, 'compacto');
+    if (cabe(compacto)) return { texto: compacto, sinPrecios: mostrarPrecios(), afuera: 0 };
 
-    var sinCliente = !cabe(textoDelPedido(lineas, true, 1));
+    var sinCliente = !cabe(textoDelPedido(lineas, 'compacto', 1));
     var bajo = 1, alto = lineas.length - 1;
     while (bajo < alto) {
       var medio = Math.ceil((bajo + alto) / 2);
-      if (cabe(textoDelPedido(lineas, true, medio, sinCliente))) bajo = medio;
+      if (cabe(textoDelPedido(lineas, 'compacto', medio, sinCliente))) bajo = medio;
       else alto = medio - 1;
     }
-    var texto = textoDelPedido(lineas, true, bajo, sinCliente);
+    var texto = textoDelPedido(lineas, 'compacto', bajo, sinCliente);
     // Ultima red: un nombre de producto absurdo no puede romper el enlace.
     while (!cabe(texto)) texto = Array.from(texto).slice(0, Math.floor(Array.from(texto).length * 0.9)).join('');
-    return { texto: texto, recortado: true };
+    return { texto: texto, sinPrecios: mostrarPrecios(), afuera: Math.max(0, lineas.length - bajo) };
   }
 
 
@@ -2609,6 +2622,10 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     $('catalogo-filtros').scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
   });
 
+  function textoAfuera(cuantos) {
+    return cuantos === 1 ? '1 producto no entra en el mensaje.' : cuantos + ' productos no entran en el mensaje.';
+  }
+
   function prepararEnvio(lineas) {
     var config = (estado.datos && estado.datos.config) || {};
     var boton = $('pedido-enviar');
@@ -2624,7 +2641,9 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var armado = textoQueEntra(lineas);
     boton.href = 'https://wa.me/' + String(config.whatsapp).replace(/[^0-9]/g, '') +
       '?text=' + encodeURIComponent(armado.texto);
-    $('pedido-largo').hidden = !armado.recortado;
+    $('pedido-largo').hidden = !armado.sinPrecios && !armado.afuera;
+    $('pedido-largo-motivo').textContent = armado.afuera
+      ? textoAfuera(armado.afuera) : 'El mensaje sale sin el precio de cada producto.';
   }
 
   /**
@@ -2638,6 +2657,9 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     $('enviado-detalle').textContent = 'Abrimos WhatsApp con tu pedido (' + cuantos +
       (mostrarPrecios() ? ', ' + textoTotalConBeneficio(lineas) : '') +
       '). Para que nos llegue, toca Enviar en WhatsApp.';
+    var afuera = textoQueEntra(lineas).afuera;
+    $('enviado-largo').hidden = !afuera;
+    $('enviado-largo-motivo').textContent = afuera ? textoAfuera(afuera) : '';
     $('enviado-ref').textContent = estado.refPedido ? 'Pedido ' + refCorta(estado.refPedido) : '';
   }
 
@@ -2708,7 +2730,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   $('pedido-copiar').addEventListener('click', function () {
     var lineas = lineasDelPedido();
     if (!lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) return;
-    var texto = textoDelPedido(lineas, false);   // al copiar no hay limite de largo
+    var texto = textoDelPedido(lineas, 'detallado');   // al copiar no hay limite de largo
 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(texto)
