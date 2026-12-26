@@ -11,7 +11,7 @@
 import assert from 'node:assert';
 import {
   ESQUEMA_CACHE, normalizar, redondear2, comoNumero, comoBooleano,
-  normalizarCatalogo, aplicarReglasCaja,
+  normalizarCatalogo, aplicarReglasCaja, tienePropia, textoBienFormado,
 } from '../../docs/assets/js/contrato.js';
 import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea, seCuentaPorCaja, totalPedido,
@@ -40,6 +40,17 @@ caso('redondear2 igual que round(numeric, 2) de Postgres', () => {
 
 caso('normalizar quita acentos y mayusculas', () => {
   assert.strictEqual(normalizar('Jamón CRUDO Ñandú'), 'jamon crudo nandu');
+});
+
+caso('textoBienFormado y tienePropia dan lo mismo que las funciones del navegador', () => {
+  for (const t of ['', 'Pan ñ', '\u{1F600}', 'a\uD83D', '\uDE00b', '\uD83D\uD83D\uDE00', '\uDE00\uD83D']) {
+    const esperado = typeof t.toWellFormed === 'function' ? t.toWellFormed() : null;
+    if (esperado !== null) assert.strictEqual(textoBienFormado(t), esperado);
+    encodeURIComponent(textoBienFormado(t));
+  }
+  assert.strictEqual(textoBienFormado('a\uD83D'), 'a\uFFFD');
+  assert.strictEqual(tienePropia({ a: undefined }, 'a'), true);
+  assert.strictEqual(tienePropia({}, 'toString'), false);
 });
 
 caso('comoNumero y comoBooleano no dejan pasar basura', () => {

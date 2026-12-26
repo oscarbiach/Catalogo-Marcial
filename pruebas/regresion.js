@@ -701,6 +701,49 @@ caso('Celular: portada, ayuda al pie, burbuja de contacto y acceso al pedido des
   } finally { await ctx.close(); }
 });
 
+// Navegadores viejos: se sacan del navegador de prueba las funciones que no tienen, y se hace un pedido entero.
+const FUNCIONES_QUE_FALTAN = {
+  'iPhone con iOS 15.4 a 16.3 o Chrome 93 a 110': () => {
+    delete String.prototype.toWellFormed; delete String.prototype.isWellFormed;
+    delete Array.prototype.toSorted; delete Array.prototype.toReversed; delete Array.prototype.with;
+  },
+  'iPhone anterior a iOS 15.4 o Chrome anterior al 93': () => {
+    delete String.prototype.toWellFormed; delete String.prototype.isWellFormed;
+    delete Array.prototype.toSorted; delete Array.prototype.toReversed; delete Array.prototype.with;
+    delete Object.hasOwn; delete Array.prototype.at; delete String.prototype.at;
+    delete Array.prototype.findLast; delete Array.prototype.findLastIndex;
+    delete window.structuredClone; delete Crypto.prototype.randomUUID;
+  },
+};
+Object.entries(FUNCIONES_QUE_FALTAN).forEach(([cual, sacar]) => {
+  caso('Celular viejo (' + cual + '): sumar, enviar y recargar', async (nav, base) => {
+    const contexto = await nav.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      await contexto.addInitScript(sacar);
+      const { pagina, registros, errores } = await abrir(nav, base, { contexto });
+      await esperarCatalogo(pagina);
+      await sumar(pagina, '300', 2);
+      await pagina.locator('#carrito').click();
+      await pagina.getByRole('radio', { name: 'Retiro' }).check();
+      // El recorte a 300 deja un emoji cortado al medio: el enlace se tiene que armar igual.
+      await pagina.locator('#pedido-nombre').evaluate((campo) => {
+        campo.value = 'a'.repeat(299) + '\u{1F600}';
+        campo.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      const href = await pagina.locator('#pedido-enviar').getAttribute('href');
+      assert.match(decodeURIComponent(href), /Mayonesa/);
+      await pagina.locator('#pedido-enviar').click();
+      await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+      assert.deepStrictEqual(registros[0].p_items, [{ id: '300', cantidad: 2 }]);
+      await pagina.reload();
+      await esperarCatalogo(pagina);
+      assert.strictEqual(await pagina.locator('#carrito-cuenta').textContent(), '2');
+      assert.strictEqual(await pagina.locator('#estado-error').isHidden(), true);
+      assert.deepStrictEqual(errores, []);
+    } finally { await contexto.close(); }
+  });
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
