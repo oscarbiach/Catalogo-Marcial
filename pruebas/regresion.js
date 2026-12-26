@@ -473,7 +473,9 @@ const PANCETAS = [
   { id: '402', nombre: 'Panceta ahumada en fetas al vacio - Bosio', precio: 28155, moneda: 'ARS', unidades_caja: 0, solo_caja: false, kg_caja: 0, unidad_precio: 'kg', categoria: 'Fiambres', marca: 'Bosio', imagenes: [], rubros: [], destacado: false, nuevo: false, sin_stock: false, orden: 6, sku: 'BOS-005', descripcion: '', presentacion: '' },
 ];
 caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (nav, base) => {
-  const { pagina, registros, errores } = await abrir(nav, base, { extra: PANCETAS });
+  const { pagina, registros, errores } = await abrir(nav, base, {
+    extra: PANCETAS, registro: () => ({ status: 200, body: { id: 'x', total: 44357.30, duplicado: false } }),
+  });
   await esperarCatalogo(pagina);
   // Ficha de la panceta: casilla de feteado; se suma ya feteada
   await pagina.locator('#grilla .pieza[data-id="400"]').click();
@@ -516,10 +518,14 @@ caso('Mensaje: formato nuevo y servicio de feteado solo en la panceta', async (n
   t = await texto();
   assert.match(t, /Panceta Ahumada - Klein \(KLE-003\)\n   1 kg - \$\s?16\.430,05\n   Feteada \(\+15%\)/);
   assert.notStrictEqual(t.split('\n')[1], ref1);
-  // El registro manda solo ids y cantidades; el aviso de "precios de hoy" no salta por el recargo
+  // El registro manda ids, cantidades y qué va feteado, nunca precios ni recargos
   await pagina.locator('#pedido-enviar').click();
   await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
-  assert.deepStrictEqual(registros[0].p_items.map((i) => i.id).sort(), ['300', '400', '401']);
+  assert.deepStrictEqual(registros[0].p_items.slice().sort((a, b) => a.id.localeCompare(b.id)), [
+    { id: '300', cantidad: 2 }, { id: '400', cantidad: 1, feteado: true }, { id: '401', cantidad: 1, feteado: true },
+  ]);
+  // Mismo total que calcula la base (pruebas/sql/feteado.sql): no hay aviso de diferencia
+  assert.strictEqual(await pagina.locator('#enviado-registro').innerText(), 'Pedido registrado.');
   assert.deepStrictEqual(errores, []);
 });
 

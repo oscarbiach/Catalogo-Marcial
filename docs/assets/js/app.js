@@ -14,7 +14,7 @@ import {
 } from './contrato.js';
 import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea,
-  seCuentaPorCaja, totalPedido,
+  seCuentaPorCaja, totalPedido, conRecargo,
 } from './pedido.js';
 import { leerAtencion, condiciones } from './atencion.js';
 import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coincideRubro } from './inicio.js';
@@ -499,7 +499,8 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    *  - el resultado se muestra al cliente, pero nunca bloquea WhatsApp, que
    *    es el canal que vale.
    *
-   * Solo se mandan ids y cantidades: precio y total los pone el servidor.
+   * Solo se mandan ids, cantidades y si va feteado: precio, recargo y total
+   * los pone el servidor.
    * @returns {Promise<{estado: 'omitido'|'registrado'|'rechazado'|'sin_conexion', mensaje?: string, codigo?: string, total?: number, duplicado?: boolean}>}
    */
   function anotarPedido(lineas, ref) {
@@ -518,7 +519,11 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       p_ref: ref,
       p_cliente: cliente.nombre,
       p_nota: Array.from(notas.concat(cliente.nota).filter(Boolean).join('\n')).slice(0, MAX_TEXTO_CLIENTE).join(''),
-      p_items: lineas.map(function (l) { return { id: String(l.producto.id), cantidad: l.cantidad }; }),
+      p_items: lineas.map(function (l) {
+        var item = { id: String(l.producto.id), cantidad: l.cantidad };
+        if (l.feteado) item.feteado = true;
+        return item;
+      }),
     };
     if (CFG.CODIGOS_SERVIDOR_ACTIVOS) cuerpo.p_codigo = codigo;
 
@@ -1238,7 +1243,8 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     return (r.contiene || []).every(function (t) { return nombre.indexOf(normalizar(t)) > -1; }) &&
       !(r.excluye || []).some(function (t) { return nombre.indexOf(normalizar(t)) > -1; });
   }
-  function textoRecargo() { return '+' + Math.round(CFG.FETEADO.recargo * 100) + '%'; }
+  function porcentajeFeteado() { return Math.round(CFG.FETEADO.recargo * 100); }
+  function textoRecargo() { return '+' + porcentajeFeteado() + '%'; }
 
   function tipoDe(p) {
     if (p.tipo) return p.tipo;
@@ -2191,13 +2197,12 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       // El feteado suma el recargo al precio (por kg) antes de multiplicar.
       var base = precioDeLinea(producto);
       var feteado = !!estado.feteado[id] && admiteFeteado(producto);
-      var precio = feteado && base !== null ? redondear2(base * (1 + CFG.FETEADO.recargo)) : base;
+      var precio = feteado && base !== null ? conRecargo(base, porcentajeFeteado()) : base;
       lineas.push({
         producto: producto,
         cantidad: estado.pedido[id],
         subtotal: precio === null ? null : redondear2(precio * estado.pedido[id]),
         feteado: feteado,
-        subtotalBase: base === null ? null : redondear2(base * estado.pedido[id]),
       });
     });
 
@@ -2644,8 +2649,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       texto = 'Registrando el pedido...';
     } else if (resultado.estado === 'registrado') {
       texto = 'Pedido registrado.';
-      // La base no conoce el recargo del feteado: se compara contra el total sin recargo.
-      var t = totalPedido(lineas.map(function (l) { return { producto: l.producto, subtotal: l.subtotalBase }; }));
+      var t = totalPedido(lineas);
       if (mostrarPrecios() && resultado.total !== null && t.total !== null && Math.abs(resultado.total - t.total) >= 0.01) {
         texto += ' Total con los precios de hoy: ' + formatearPrecio(resultado.total, t.moneda) + '.';
       }
