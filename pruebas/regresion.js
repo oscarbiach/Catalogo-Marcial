@@ -750,6 +750,28 @@ Object.entries(FUNCIONES_QUE_FALTAN).forEach(([cual, sacar]) => {
   });
 });
 
+caso('Descuento activo en la base: manda el código aparte y muestra el total con descuento', async (nav, base) => {
+  const contexto = await nav.newContext({ serviceWorkers: 'block' });
+  await contexto.route(/config\.js/, async (r) => {
+    const texto = await (await r.fetch()).text();
+    await r.fulfill({ status: 200, contentType: 'text/javascript', body: texto + '\nwindow.CATALOGO_CONFIG.CODIGOS_SERVIDOR_ACTIVOS = true;' });
+  });
+  const { pagina, registros } = await abrir(nav, base, { contexto,
+    registro: (c) => ({ status: 200, body: { id: 'x', ref: c.p_ref, total: 1000, codigo: 'CYBERMARCIAL', descuento_importe: 100, total_con_descuento: 900 } }) });
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300', 2);
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  await pagina.locator('#pedido-codigo').fill('cybermarcial');
+  assert.match(decodeURIComponent(await pagina.locator('#pedido-enviar').getAttribute('href')), /Total con descuento:.*900/);
+  await pagina.locator('#pedido-enviar').click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.match(await pagina.locator('#enviado-registro').innerText(), /CYBERMARCIAL aplicado: -\$\s?100\. Total con descuento: \$\s?900/);
+  assert.strictEqual(registros[0].p_codigo, 'CYBERMARCIAL');
+  assert.strictEqual(registros[0].p_nota, 'Modalidad: Retiro');
+  await contexto.close();
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
