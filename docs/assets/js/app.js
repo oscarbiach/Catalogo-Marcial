@@ -109,16 +109,18 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
 
   // Copias locales que ya estaban publicadas para evitar miniaturas opacas.
   var IMAGENES_LOCALES_CON_ALFA = {
-    '1r13tNquZOjs4Rf5PVge2DKLBOdh80F7H': 'assets/img/productos/blend-hamburguesa-premium.png',
-    '1ReHcu7slZUdOWw9LX93UnVFr_Sto5Owx': 'assets/img/productos/blend-hamburguesa-comun.png',
-    '1yyVbxm7LnLenS2iKb0YArYZ-aaxwwoRS': 'assets/img/productos/one-fry-bolsa.png',
-    '1F8D6yIA_esyUuDC_W2ahVDxjasNMtFVy': 'assets/img/productos/one-fry-caja.png'
+    '1r13tNquZOjs4Rf5PVge2DKLBOdh80F7H': 'assets/img/productos/blend-hamburguesa-premium.webp',
+    '1ReHcu7slZUdOWw9LX93UnVFr_Sto5Owx': 'assets/img/productos/blend-hamburguesa-comun.webp',
+    '1yyVbxm7LnLenS2iKb0YArYZ-aaxwwoRS': 'assets/img/productos/one-fry-bolsa.webp',
+    '1F8D6yIA_esyUuDC_W2ahVDxjasNMtFVy': 'assets/img/productos/one-fry-caja.webp'
   };
 
   function urlImagen(fileId) {
     if (IMAGENES_LOCALES_CON_ALFA[fileId]) return IMAGENES_LOCALES_CON_ALFA[fileId];
-    // s0 pide la imagen completa. Pedir w480, incluso como PNG, aplana el alfa.
-    return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=s0';
+    // Unas 20 veces mas liviana que el original (=s0) y conserva el fondo
+    // transparente. No bajar de 640: hasta unos 513 px Google puede devolver una
+    // miniatura guardada sin transparencia. -rw-v1 es WebP comprimido.
+    return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=w1000-rw-v1';
   }
 
   // Drive sigue siendo la fuente principal para reflejar cambios hechos al mismo archivo.
