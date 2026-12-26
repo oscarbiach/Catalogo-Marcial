@@ -988,7 +988,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var url = new URL(location.href);
     if (texto) url.searchParams.set('buscar', texto);
     else url.searchParams.delete('buscar');
-    history.replaceState(null, '', url.pathname + url.search + url.hash);
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   }
 
   function leerBusquedaDeUrl() {
@@ -1045,7 +1045,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     estado.rubro = '';
     var url = new URL(location.href);
     url.searchParams.delete('rubro');
-    history.replaceState(null, '', url);
+    history.replaceState(history.state, '', url);
   }
 
   function mostrarSeleccion(categoria, irAlInicio) {
@@ -1108,6 +1108,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   });
 
   window.addEventListener('popstate', function () {
+    if (moverPaneles()) return;
     leerBusquedaDeUrl();
     if (estado.filtro.texto || estado.rubro || ['#catalogo', '#catalogo-filtros'].includes(location.hash)) mostrarCatalogo(true);
     if (estado.datos) dibujar();
@@ -1743,7 +1744,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     mostrarSuave(ficha);
     document.body.style.overflow = 'hidden';
     $('ficha-cerrar').focus();
-    if (location.hash !== '#p=' + p.id) history.replaceState(null, '', '#p=' + p.id);
+    sincronizarHistorial();
   }
 
   /**
@@ -1931,7 +1932,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     ocultarSuave($('ficha-velo'), salida);
     estado.fichaActual = null;
     if (!estado.pedidoAbierto) document.body.style.overflow = '';
-    if (location.hash.indexOf('#p=') === 0) history.replaceState(null, '', location.pathname);
+    setTimeout(sincronizarHistorial, 0);
   }
 
   /**
@@ -1973,6 +1974,70 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
 
   $('ficha-cerrar').addEventListener('click', cerrarFicha);
   $('ficha-velo').addEventListener('click', cerrarFicha);
+
+  /**
+   * Boton "atras" del celular: cada panel abierto (ficha, pedido) ocupa una
+   * entrada del historial, asi "atras" lo cierra en vez de salir del sitio.
+   * Cerrarlo con la X devuelve esa entrada. Las aperturas se anotan enseguida
+   * y los cierres al terminar el turno, para que pasar de la ficha al pedido
+   * use la misma entrada.
+   */
+  var retrocediendo = 0;
+
+  function panelesAbiertos() {
+    return (estado.fichaActual ? 1 : 0) + (estado.pedidoAbierto ? 1 : 0);
+  }
+
+  function panelesEnHistorial() {
+    return (history.state && history.state.paneles) || 0;
+  }
+
+  function sincronizarHistorial() {
+    if (retrocediendo) return;   // al llegar el popstate se vuelve a llamar
+    var abiertos = panelesAbiertos();
+    var anotados = panelesEnHistorial();
+    var esFicha = location.hash.indexOf('#p=') === 0;
+    var sinFicha = location.pathname + location.search + (esFicha ? '' : location.hash);
+
+    if (abiertos < anotados) {
+      // El plazo cubre al navegador que no avise; sin el no se anotaria nada mas.
+      retrocediendo = setTimeout(function () { retrocediendo = 0; }, 1000);
+      history.go(abiertos - anotados);
+      return;
+    }
+    if (abiertos > anotados) {
+      // Un enlace directo a un producto (#p=) deja el catalogo detras.
+      if (!anotados && esFicha) history.replaceState(history.state, '', sinFicha);
+      // Al volver no hay que mover la pagina: puede haber ido a otra parte.
+      history.scrollRestoration = 'manual';
+      history.pushState({ paneles: abiertos }, '');
+    }
+    var destino = estado.fichaActual ? '#p=' + estado.fichaActual.id : sinFicha;
+    if (estado.fichaActual ? location.hash !== destino : esFicha) history.replaceState(history.state, '', destino);
+  }
+
+  /** Atiende "atras" y "adelante" cuando son por un panel. */
+  function moverPaneles() {
+    var anotados = panelesEnHistorial();
+    if (!anotados) history.scrollRestoration = 'auto';
+    if (retrocediendo) {
+      clearTimeout(retrocediendo);
+      retrocediendo = 0;
+      sincronizarHistorial();
+      return true;
+    }
+    if (panelesAbiertos() > anotados) {
+      if (estado.pedidoAbierto) cerrarPedido();
+      if (panelesAbiertos() > anotados) cerrarFicha();
+      return true;
+    }
+    if (panelesAbiertos() < anotados) {
+      // "Adelante" hacia una ficha la reabre el hashchange que sigue.
+      if (location.hash.indexOf('#p=') !== 0 && estado.datos) abrirPedido();
+      return true;
+    }
+    return false;
+  }
 
   function abrirDesdeUrl() {
     var m = /^#p=(.+)$/.exec(location.hash);
@@ -2334,6 +2399,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     marcarPedidoAbierto(true);
     document.body.style.overflow = 'hidden';
     $('pedido-cerrar').focus();
+    sincronizarHistorial();
   }
 
   function cerrarPedido() {
@@ -2344,6 +2410,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     if (!estado.fichaActual) document.body.style.overflow = '';
     cerrarConfirmacion();
     dibujarPedido();
+    setTimeout(sincronizarHistorial, 0);
   }
 
   function marcarPedidoAbierto(abierto) {

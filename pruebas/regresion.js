@@ -750,6 +750,99 @@ Object.entries(FUNCIONES_QUE_FALTAN).forEach(([cual, sacar]) => {
   });
 });
 
+// ── Boton "atras" del celular ───────────────────────────────────────────
+const oculto = (pagina, sel) => pagina.locator(sel).waitFor({ state: 'hidden' });
+const visible = (pagina, sel) => pagina.locator(sel).waitFor({ state: 'visible' });
+// goBack() de Playwright espera una carga; aca el historial se mueve sin recargar.
+const mover = (pagina, n) => pagina.evaluate((n) => history.go(n), n);
+const paneles = (pagina) => pagina.evaluate(() => (history.state && history.state.paneles) || 0);
+
+caso('Atras: cierra la ficha y el pedido sin salir del sitio ni perder la busqueda', async (nav, base) => {
+  const { pagina, errores } = await abrir(nav, base, { ruta: '/index.html?buscar=mayonesa' });
+  await pagina.locator('.pieza[data-id="300"]').waitFor();
+  const largo = await pagina.evaluate(() => history.length);
+  await pagina.locator('.pieza[data-id="300"] .pieza-nombre').click();
+  await visible(pagina, '#ficha');
+  assert.match(pagina.url(), /\?buscar=mayonesa#p=300$/);
+  await mover(pagina, -1);
+  await oculto(pagina, '#ficha');
+  assert.match(pagina.url(), /index\.html\?buscar=mayonesa$/);
+  assert.strictEqual(await pagina.locator('#buscar').inputValue(), 'mayonesa');
+
+  // De la ficha al pedido se usa una sola entrada
+  await pagina.locator('.pieza[data-id="300"] .pieza-nombre').click();
+  await pagina.locator('#ficha-agregar').click();
+  await pagina.locator('#ficha-agregar').click();
+  await visible(pagina, '#pedido');
+  await oculto(pagina, '#ficha');
+  assert.strictEqual(await paneles(pagina), 1);
+  assert.ok(!pagina.url().includes('#p='));
+  await mover(pagina, -1);
+  await oculto(pagina, '#pedido');
+  assert.strictEqual(await pagina.locator('#carrito-cuenta').textContent(), '1');
+
+  // Adelante vuelve a mostrarlo, y cerrar con la X no deja entradas de mas
+  await mover(pagina, 1);
+  await visible(pagina, '#pedido');
+  await pagina.locator('#pedido-cerrar').click();
+  await oculto(pagina, '#pedido');
+  await pagina.waitForFunction(() => !(history.state && history.state.paneles));
+  assert.strictEqual(await pagina.evaluate(() => history.length), largo + 1);
+  assert.deepStrictEqual(errores, []);
+});
+
+caso('Atras: abrir y cerrar varias veces no acumula, y desde el catalogo se sale del sitio', async (nav, base) => {
+  const contexto = await nav.newContext({ serviceWorkers: 'block' });
+  const { pagina } = await abrir(nav, base, { contexto });
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300');
+  await pagina.goto(base + '/index.html?segunda=1');
+  await esperarCatalogo(pagina);
+  for (let i = 0; i < 3; i++) {
+    await pagina.locator('.pieza[data-id="300"] .pieza-nombre').click();
+    await visible(pagina, '#ficha');
+    // Cerrar y abrir otro panel sin dar tiempo al historial
+    await pagina.evaluate(() => { document.querySelector('#ficha-cerrar').click(); });
+    await pagina.evaluate(() => { document.querySelector('#carrito').click(); });
+    await visible(pagina, '#pedido');
+    await pagina.waitForFunction(() => history.state && history.state.paneles === 1);
+    await pagina.keyboard.press('Escape');
+    await oculto(pagina, '#pedido');
+    await pagina.waitForFunction(() => !(history.state && history.state.paneles));
+  }
+  await pagina.goBack();
+  assert.ok(!pagina.url().includes('segunda=1'));
+  await contexto.close();
+});
+
+caso('Atras: el enlace directo a un producto vuelve al catalogo; recargar no lo rompe', async (nav, base) => {
+  const { pagina } = await abrir(nav, base, { ruta: '/index.html#p=300' });
+  await visible(pagina, '#ficha');
+  await pagina.reload();
+  await visible(pagina, '#ficha');
+  assert.strictEqual(await paneles(pagina), 1);
+  await mover(pagina, -1);
+  await oculto(pagina, '#ficha');
+  assert.ok(!pagina.url().includes('#p='));
+});
+
+caso('Atras: "Sumar productos" desde el pedido lleva al catalogo y no salta de vuelta', async (nav, base) => {
+  const contexto = await nav.newContext({ viewport: { width: 390, height: 500 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const { pagina } = await abrir(nav, base, { contexto });
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300');
+  await pagina.evaluate(() => window.scrollTo(0, 0));
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Envío' }).check();
+  await pagina.locator('#pedido-seguir-comprando').click();
+  await oculto(pagina, '#pedido');
+  await pagina.waitForFunction(() => !(history.state && history.state.paneles));
+  await pagina.waitForTimeout(200);
+  const arriba = await pagina.locator('#catalogo-filtros').evaluate(e => e.getBoundingClientRect().top);
+  assert.ok(Math.abs(arriba) < 200, 'el catalogo quedo a ' + arriba + ' px');
+  await contexto.close();
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
