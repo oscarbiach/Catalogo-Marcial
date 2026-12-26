@@ -750,6 +750,105 @@ Object.entries(FUNCIONES_QUE_FALTAN).forEach(([cual, sacar]) => {
   });
 });
 
+// ── Pedidos repetidos: cambiar algo despues de enviar ───────────────────
+const enviarPedido = async (pagina) => {
+  await pagina.locator('#pedido-enviar').click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+};
+const mensajeDe = async (pagina) => decodeURIComponent(await pagina.locator('#pedido-enviar').getAttribute('href'));
+const cortaDe = (registro) => registro.p_ref.slice(0, 8).toUpperCase();
+
+caso('Repetidos: sumar algo despues de enviar avisa que reemplaza al pedido anterior', async (nav, base) => {
+  const { pagina, registros } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300', 2);
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
+  assert.ok(await pagina.locator('#pedido-reemplaza').isHidden());
+  await enviarPedido(pagina);
+  assert.ok(!registros[0].p_nota.includes('Reemplaza'));
+
+  // Recargar no lo olvida: es lo que pasa al volver de WhatsApp en el celular
+  await pagina.reload();
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '105');
+  await pagina.locator('#carrito').click();
+  assert.match(await pagina.locator('#pedido-reemplaza').innerText(), new RegExp(cortaDe(registros[0])));
+  assert.ok((await mensajeDe(pagina)).includes('Reemplaza al pedido: ' + cortaDe(registros[0])));
+  await enviarPedido(pagina);
+  assert.notStrictEqual(registros[1].p_ref, registros[0].p_ref);
+  assert.ok(registros[1].p_nota.includes('Reemplaza al pedido: ' + cortaDe(registros[0])));
+
+  // Reintentar el segundo sin cambios: misma ref y mismo aviso
+  await pagina.locator('#enviado-volver').click();
+  await enviarPedido(pagina);
+  assert.deepStrictEqual(registros[2], registros[1]);
+
+  // Un tercer cambio reemplaza al segundo, no al primero
+  await pagina.locator('#enviado-volver').click();
+  await pagina.locator('#pedido-lineas [data-accion="sumar"]').first().click();
+  await enviarPedido(pagina);
+  assert.ok(registros[3].p_nota.includes('Reemplaza al pedido: ' + cortaDe(registros[1])));
+});
+
+caso('Repetidos: cambiar nombre o nota despues de enviar llega a la base; antes no cambia la ref', async (nav, base) => {
+  const { pagina, registros } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300');
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  const refDe = async () => /Ref: ([0-9A-F]{8})/.exec(await mensajeDe(pagina))[1];
+  const refInicial = await refDe();
+  await pagina.locator('#pedido-nota').fill('Paso a las 10');
+  assert.strictEqual(await refDe(), refInicial);
+  await enviarPedido(pagina);
+  assert.strictEqual(cortaDe(registros[0]), refInicial);
+
+  await pagina.locator('#enviado-volver').click();
+  await pagina.locator('#pedido-nota').fill('Paso a las 18');
+  await enviarPedido(pagina);
+  assert.notStrictEqual(registros[1].p_ref, registros[0].p_ref);
+  assert.ok(registros[1].p_nota.includes('Paso a las 18'));
+  assert.ok(registros[1].p_nota.includes('Reemplaza al pedido: ' + refInicial));
+
+  await pagina.locator('#enviado-volver').click();
+  await pagina.locator('#pedido-nombre').fill('PRUEBA');
+  await enviarPedido(pagina);
+  assert.notStrictEqual(registros[2].p_ref, registros[1].p_ref);
+  assert.strictEqual(registros[2].p_cliente, 'PRUEBA');
+});
+
+caso('Repetidos: un pedido nuevo o uno de hace mas de 3 horas no reemplaza a nada', async (nav, base) => {
+  const { pagina, registros } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300');
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  await enviarPedido(pagina);
+  await pagina.locator('#enviado-nuevo').click();
+  await sumar(pagina, '105');
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
+  await enviarPedido(pagina);
+  assert.ok(!registros[1].p_nota.includes('Reemplaza'));
+
+  // Volvio al pedido, lo dejo abierto y lo cambia al otro dia
+  await pagina.locator('#enviado-volver').click();
+  await pagina.evaluate(() => {
+    const e = JSON.parse(localStorage.getItem('catalogo_ultimo_envio_v1'));
+    e.cuando -= 4 * 3600 * 1000;
+    localStorage.setItem('catalogo_ultimo_envio_v1', JSON.stringify(e));
+  });
+  await pagina.reload();
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '105');
+  await pagina.locator('#carrito').click();
+  assert.ok(await pagina.locator('#pedido-reemplaza').isHidden());
+  assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
