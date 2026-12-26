@@ -32,6 +32,7 @@ export const ESQUEMA_CACHE = 2;
  * @property {number}   orden
  * @property {string}   tipo
  * @property {string}   heno          texto de busqueda ya normalizado
+ * @property {string[]} henoPalabras  sus palabras como suenan
  *
  * @typedef {Object} Catalogo
  * @property {true}     ok
@@ -56,6 +57,53 @@ export const ACENTOS = new RegExp('[' + String.fromCharCode(0x300) + '-' + Strin
 /** Quita acentos y pasa a minusculas, para que la busqueda sea tolerante. */
 export function normalizar(texto) {
   return String(texto || '').toLowerCase().normalize('NFD').replace(ACENTOS, '');
+}
+
+/**
+ * Deja una palabra ya normalizada como suena: b/v, s/z/c, c/k/qu, la h muda y
+ * las letras dobles se escriben igual. "Mozzarella" y "muzarela" coinciden.
+ */
+function comoSuena(palabra) {
+  return palabra
+    .replace(/ch/g, '#').replace(/h/g, '')
+    .replace(/qu(?=[ei])/g, 'k').replace(/gu(?=[ei])/g, 'g')
+    .replace(/c(?=[ei])/g, 's').replace(/c/g, 'k')
+    .replace(/z/g, 's').replace(/v/g, 'b')
+    .replace(/([a-z])\1+/g, '$1')
+    .replace(/^mosar/, 'musar');
+}
+
+/** La palabra y sus posibles singulares: "panes" -> panes, pane, pan. */
+function formasDe(palabra) {
+  var formas = [palabra];
+  if (palabra.length > 3 && /s$/.test(palabra)) formas.push(palabra.slice(0, -1));
+  if (palabra.length > 4 && /es$/.test(palabra)) formas.push(palabra.slice(0, -2));
+  return formas;
+}
+
+/** Palabras de un texto normalizado, listas para `coincidePalabra`. */
+export function palabrasDeBusqueda(texto) {
+  return texto.split(/[^a-z0-9]+/).filter(Boolean).map(comoSuena);
+}
+
+/**
+ * Coincide si el texto contiene lo escrito (como siempre) o si alguna palabra
+ * suena igual, empieza igual o es su singular o plural. Lo flexible compara
+ * desde el comienzo de la palabra para no traer productos sin relacion.
+ * @param {{heno: string, henoPalabras: string[]}} producto
+ * @param {string} palabra  una palabra ya normalizada
+ */
+export function coincidePalabra(producto, palabra) {
+  if (producto.heno.indexOf(palabra) > -1) return true;
+  var buscadas = palabrasDeBusqueda(palabra);
+  if (!buscadas.length) return false;
+  return buscadas.every(function (buscada) {
+    if (buscada.length < 3) return false;
+    var formas = formasDe(buscada);
+    return producto.henoPalabras.some(function (w) {
+      return w.indexOf(buscada) === 0 || formasDe(w).some(function (f) { return formas.indexOf(f) > -1; });
+    });
+  });
 }
 
 /**
@@ -173,10 +221,12 @@ export function normalizarCatalogo(crudo, fuente) {
       orden: comoNumero(p.orden, 0),
       tipo: comoTexto(p.tipo),
       heno: '',
+      henoPalabras: [],
     };
     // [AUDITORIA H16] El texto de busqueda se normaliza una sola vez.
     limpio.heno = normalizar([limpio.nombre, limpio.sku, limpio.marca, limpio.categoria,
       limpio.presentacion, limpio.descripcion].join(' '));
+    limpio.henoPalabras = Array.from(new Set(palabrasDeBusqueda(limpio.heno)));
     productos.push(limpio);
   });
   if (!productos.length && crudo.productos.length) throw new Error('El catalogo llego sin productos validos.');
