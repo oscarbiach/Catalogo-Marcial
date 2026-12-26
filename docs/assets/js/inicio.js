@@ -1,5 +1,5 @@
 import { condiciones, estadoRetiro, leerAtencion } from './atencion.js';
-import { normalizar } from './contrato.js';
+import { normalizar, tienePropia } from './contrato.js';
 
 const porId = id => document.getElementById(id);
 const rubros = {
@@ -11,7 +11,7 @@ const rubros = {
 };
 
 export function rubroValido(valor) {
-  return Object.hasOwn(rubros, valor) ? valor : '';
+  return tienePropia(rubros, valor) ? valor : '';
 }
 
 export function coincideRubro(producto, rubro) {

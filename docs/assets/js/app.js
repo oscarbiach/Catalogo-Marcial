@@ -10,6 +10,7 @@
 import {
   ESQUEMA_CACHE, normalizar, redondear2, comoTexto, comoNumero,
   normalizarCatalogo, aplicarReglasCaja,
+  tienePropia, textoBienFormado,
 } from './contrato.js';
 import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea,
@@ -127,7 +128,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   };
 
   function urlImagenAlterna(fileId) {
-    if (Object.hasOwn(RESPALDOS_DE_FOTOS, fileId)) return RESPALDOS_DE_FOTOS[fileId];
+    if (tienePropia(RESPALDOS_DE_FOTOS, fileId)) return RESPALDOS_DE_FOTOS[fileId];
     return 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(fileId);
   }
 
@@ -426,8 +427,8 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   /** Nombre y nota tal como viajan a WhatsApp y a la base (mismo recorte). */
   function datosCliente() {
     return {
-      nombre: ($('pedido-nombre').value || '').trim().slice(0, MAX_TEXTO_CLIENTE).toWellFormed(),
-      nota: ($('pedido-nota').value || '').trim().slice(0, MAX_TEXTO_CLIENTE).toWellFormed(),
+      nombre: textoBienFormado(($('pedido-nombre').value || '').trim().slice(0, MAX_TEXTO_CLIENTE)),
+      nota: textoBienFormado(($('pedido-nota').value || '').trim().slice(0, MAX_TEXTO_CLIENTE)),
     };
   }
 
@@ -1011,13 +1012,13 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     productos.forEach(function (p) {
       if (!primeraFoto.has(p.categoria) && p.imagenes.length) primeraFoto.set(p.categoria, p.imagenes[0]);
     });
-    var tieneFotoLocal = c => Object.hasOwn(fotosCategorias, normalizar(c));
+    var tieneFotoLocal = c => tienePropia(fotosCategorias, normalizar(c));
     var ordenadas = categorias.filter(tieneFotoLocal).concat(categorias.filter(c => !tieneFotoLocal(c)));
     $('ver-categorias').hidden = ordenadas.length <= 5;
     $('accesos-categorias').innerHTML = ordenadas.map(function (c) {
       var clave = normalizar(c);
       var foto = '';
-      if (Object.hasOwn(fotosCategorias, clave)) {
+      if (tienePropia(fotosCategorias, clave)) {
         foto = '<img alt="" loading="lazy" src="assets/img/inicio/' + fotosCategorias[clave] + '.webp">';
       } else if (primeraFoto.has(c)) {
         var id = primeraFoto.get(c);

@@ -71,6 +71,25 @@ export function redondear2(valor) {
   return signo * Number(Math.round(Number(Math.abs(valor) + 'e2')) + 'e-2');
 }
 
+/**
+ * Igual que Object.hasOwn, que no existe en iPhone anteriores a iOS 15.4 ni
+ * en Chrome anterior al 93.
+ */
+export function tienePropia(objeto, clave) {
+  return Object.prototype.hasOwnProperty.call(objeto, clave);
+}
+
+/**
+ * Igual que String.toWellFormed, que no existe en iPhone anteriores a iOS 16.4
+ * ni en Chrome anterior al 111. Un emoji cortado al medio por el recorte de
+ * largo haria fallar encodeURIComponent al armar el enlace de WhatsApp.
+ */
+export function textoBienFormado(texto) {
+  return String(texto).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, function (parte) {
+    return parte.length === 2 ? parte : '\uFFFD';
+  });
+}
+
 export function comoTexto(v) {
   return v === null || v === undefined ? '' : String(v);
 }
