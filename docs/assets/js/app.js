@@ -36,6 +36,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   var CLAVE_ENVIADO = 'catalogo_enviado_v1';
   var CLAVE_REF = 'catalogo_pedido_ref_v1';
   var CLAVE_FETEADO = 'catalogo_feteado_v1';
+  var CLAVE_ULTIMO_ENVIO = 'catalogo_ultimo_envio_v1';
   var CLAVE_REGLAS_CAJA = 'catalogo_reglas_caja_v1';
   var CLAVE_TEMA = 'catalogo_tema_v1';
   // El modo oscuro se habilita desde el <meta name="catalogo-modo-oscuro"> de
@@ -85,6 +86,8 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     // [AUDITORIA H02] Referencia unica del intento de pedido. Se mantiene en
     // los reintentos (idempotencia) y se renueva cuando cambia el contenido.
     refPedido: null,
+    // Ultimo envio de este pedido: { ref, reemplaza, cuando }. Ver refReemplazada.
+    ultimoEnvio: null,
     // [AUDITORIA H06] Cuando se trajo por ultima vez el catalogo de la red.
     ultimaConsulta: 0,
     consultando: null,
@@ -509,7 +512,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     }
     var cliente = datosCliente();
     var codigo = normalizarCodigoPedido($('pedido-codigo').value);
-    var notas = [textoModalidad()];
+    var notas = [textoModalidad(), textoReemplazo()];
     // Compatibilidad durante la migracion: el codigo queda registrado aunque
     // la funcion antigua de Supabase todavia no tenga el parametro p_codigo.
     if (codigo && !CFG.CODIGOS_SERVIDOR_ACTIVOS) {
@@ -2052,6 +2055,46 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     try { localStorage.removeItem(CLAVE_REF); } catch (err) { /* nada que hacer */ }
   }
 
+  /**
+   * Un pedido ya enviado que se cambia (otro producto, otra nota) sale con otra
+   * ref y vuelve a llevar todo lo anterior. Sin aviso parecen dos pedidos, asi
+   * que el nuevo dice a cual reemplaza, en WhatsApp y en la nota de la base.
+   * Se recuerda aparte de `enviadoEn`, que se borra al volver a la lista.
+   */
+  function anotarUltimoEnvio(ref) {
+    var anterior = refReemplazada();
+    estado.ultimoEnvio = { ref: ref, reemplaza: anterior, cuando: Date.now() };
+    try { localStorage.setItem(CLAVE_ULTIMO_ENVIO, JSON.stringify(estado.ultimoEnvio)); } catch (err) { /* vale para esta visita */ }
+  }
+
+  function leerUltimoEnvio() {
+    try {
+      var e = JSON.parse(localStorage.getItem(CLAVE_ULTIMO_ENVIO) || 'null');
+      return e && typeof e.ref === 'string' && typeof e.cuando === 'number'
+        ? { ref: e.ref, reemplaza: typeof e.reemplaza === 'string' ? e.reemplaza : '', cuando: e.cuando } : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function olvidarUltimoEnvio() {
+    estado.ultimoEnvio = null;
+    try { localStorage.removeItem(CLAVE_ULTIMO_ENVIO); } catch (err) { /* nada que hacer */ }
+  }
+
+  /** Ref del pedido ya enviado al que reemplaza el actual, o '' si a ninguno. */
+  function refReemplazada() {
+    var e = estado.ultimoEnvio;
+    if (!e || Date.now() - e.cuando > HORAS_HASTA_OLVIDAR * 3600 * 1000) return '';
+    // Reintentar el mismo pedido conserva el aviso con el que salio.
+    return e.ref === estado.refPedido ? e.reemplaza : e.ref;
+  }
+
+  function textoReemplazo() {
+    var ref = refReemplazada();
+    return ref ? 'Reemplaza al pedido: ' + refCorta(ref) : '';
+  }
+
   /** Lo que se le muestra al cliente como numero de pedido. */
   function refCorta(ref) {
     return String(ref || '').slice(0, 8).toUpperCase();
@@ -2060,6 +2103,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   function guardarPedido() {
     if (!Object.keys(estado.pedido).length) {
       modalidadPedido = '';
+      olvidarUltimoEnvio();
       try { localStorage.removeItem(CLAVE_MODALIDAD); } catch (err) { /* sin almacenamiento */ }
     }
     // El feteado solo vale para lo que sigue en el pedido.
@@ -2110,6 +2154,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     estado.feteado = leerFeteado();
     modalidadPedido = leerModalidad();
     estado.refPedido = leerRef();
+    estado.ultimoEnvio = leerUltimoEnvio();
     var enviado = null;
     try { enviado = parseInt(localStorage.getItem(CLAVE_ENVIADO) || '', 10); } catch (err) { /* */ }
 
@@ -2240,6 +2285,9 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var lineas = lineasDelPedido();
     var hayLineas = lineas.length > 0;
 
+    var reemplazada = refReemplazada();
+    $('pedido-reemplaza').hidden = !reemplazada;
+    $('pedido-reemplaza-ref').textContent = refCorta(reemplazada);
     $('pedido-vacio').hidden = hayLineas;
     $('pedido-pie').hidden = !hayLineas;
 
@@ -2399,6 +2447,10 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       if (id === 'pedido-codigo') {
         $('pedido-codigo').value = normalizarCodigoPedido($('pedido-codigo').value);
         renovarRef();
+      } else if (estado.ultimoEnvio && estado.ultimoEnvio.ref === estado.refPedido) {
+        // La base ignora una ref repetida: sin renovarla, el nombre o la nota
+        // corregidos despues de enviar no se guardarian.
+        renovarRef();
       }
       try {
         localStorage.setItem(CLAVE_CLIENTE, JSON.stringify({
@@ -2416,12 +2468,13 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    * Solo lee: no escribe, asi dos pestanias no se rebotan eventos.
    */
   window.addEventListener('storage', function (evento) {
-    if (evento.key !== null && [CLAVE_PEDIDO, CLAVE_ENVIADO, CLAVE_REF, CLAVE_FETEADO, CLAVE_MODALIDAD].indexOf(evento.key) === -1) return;
+    if (evento.key !== null && [CLAVE_PEDIDO, CLAVE_ENVIADO, CLAVE_REF, CLAVE_FETEADO, CLAVE_MODALIDAD, CLAVE_ULTIMO_ENVIO].indexOf(evento.key) === -1) return;
     var antes = Object.keys(estado.pedido);
     estado.pedido = leerPedido();
     estado.feteado = leerFeteado();
     modalidadPedido = leerModalidad();
     estado.refPedido = leerRef();
+    estado.ultimoEnvio = leerUltimoEnvio();
     var enviado = null;
     try { enviado = parseInt(localStorage.getItem(CLAVE_ENVIADO) || '', 10); } catch (err) { /* */ }
     estado.enviadoEn = enviado && !isNaN(enviado) ? enviado : null;
@@ -2454,6 +2507,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     // Formato pedido por el usuario (19/10/2026): Ref y Cliente arriba, productos sin numerar
     // y, en la panceta, siempre si va feteada o no.
     var partes = ['*Pedido - ' + (config.negocio_nombre || 'Catalogo') + '*', 'Ref: ' + refCorta(refDelPedido())];
+    if (textoReemplazo()) partes.push(textoReemplazo());
     partes.push(textoModalidad());
     var cliente = datosCliente();
     if (!sinCliente) {
@@ -2680,6 +2734,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var ref = refDelPedido();
     if (registrosEnCurso.has(ref)) { evento.preventDefault(); return; }
     registrosEnCurso.add(ref);
+    anotarUltimoEnvio(ref);
     marcarEnviado(Date.now());
     resumenEnviado(lineas);
     mostrarRegistro({ estado: 'enviando' }, lineas);
