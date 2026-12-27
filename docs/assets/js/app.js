@@ -2651,8 +2651,19 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
         ? 'Primero necesitamos cotizar el total en pesos. Consultanos o elegí retiro.'
         : 'Te faltan ' + formatearPrecio(entrega.faltante, 'ARS') + ' para el envío.';
     }
+    if (entrega.permitido) $('pedido-entrega').classList.remove('falta');
     $('pedido-copiar').disabled = !entrega.permitido || !lineas.length || !pedidosActivos();
     return entrega.permitido;
+  }
+
+  /** Tocaron Enviar sin poder enviar: lleva a lo que falta, que puede estar fuera de la vista. */
+  function senalarEntrega() {
+    var caja = $('pedido-entrega');
+    var foco = modalidadPedido ? $('pedido-elegir-retiro') : caja.querySelector('input');
+    caja.classList.add('falta');
+    foco.focus({ preventScroll: true });
+    caja.scrollIntoView({ block: 'center', behavior: quietud.matches ? 'instant' : 'smooth' });
+    avisar(modalidadPedido ? $('pedido-envio-faltante').textContent : 'Falta elegir envío o retiro');
   }
 
   function elegirModalidad(valor) {
@@ -2751,6 +2762,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var lineas = lineasDelPedido();
     if (!$('pedido-enviar').hasAttribute('href') || !lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) {
       evento.preventDefault();
+      if (lineas.length && pedidosActivos()) senalarEntrega();
       return;
     }
 

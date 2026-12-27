@@ -905,6 +905,34 @@ caso('Pedido largo: conserva los precios mientras entran y avisa cuando falta al
   await p.contexto.close();
 });
 
+caso('Enviar sin poder: señala si falta elegir envío o retiro, o llegar al mínimo', async (nav, base) => {
+  const contexto = await nav.newContext({ viewport: { width: 390, height: 600 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const { pagina, registros } = await abrir(nav, base, { contexto });
+  await esperarCatalogo(pagina);
+  for (const id of ['300', '105', '200']) await sumar(pagina, id);
+  await pagina.locator('#pedido-lineas').evaluate((e) => { e.style.minHeight = '900px'; });
+  await pagina.locator('#carrito').click();
+  const falta = pagina.locator('#pedido-entrega.falta');
+  await pagina.locator('#pedido-enviar').click();
+  await falta.waitFor();
+  assert.match(await pagina.locator('#aviso').innerText(), /Falta elegir envío o retiro/);
+  assert.ok(await falta.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+
+  await pagina.getByRole('radio', { name: 'Envío' }).check();
+  await pagina.locator('#pedido-enviar').click();
+  assert.match(await pagina.locator('#aviso').innerText(), /Te faltan .* para el envío/);
+  assert.strictEqual(await pagina.evaluate(() => document.activeElement.id), 'pedido-elegir-retiro');
+  assert.strictEqual(registros.length, 0);
+
+  // Al resolverlo se apaga; el nombre sigue siendo optativo
+  await pagina.locator('#pedido-elegir-retiro').click();
+  assert.strictEqual(await falta.count(), 0);
+  await pagina.locator('#pedido-enviar').click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.strictEqual(registros[0].p_cliente, '');
+  await contexto.close();
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
