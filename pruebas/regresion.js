@@ -849,6 +849,21 @@ caso('Repetidos: un pedido nuevo o uno de hace mas de 3 horas no reemplaza a nad
   assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
 });
 
+caso('Buscador: "mayonesas" y "cremosos" encuentran el producto en singular', async (nav, base) => {
+  const { pagina, errores } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  for (const [texto, id] of [['mayonesas', '300'], ['kremosos', '200']]) {
+    await pagina.locator('#buscar').fill(texto);
+    await pagina.waitForFunction((id) => {
+      const piezas = [...document.querySelectorAll('#grilla .pieza')].map(p => p.dataset.id);
+      return piezas.length === 1 && piezas[0] === id;
+    }, id);
+  }
+  await pagina.locator('#buscar').fill('inexistente');
+  await pagina.locator('#estado-vacio').waitFor();
+  assert.deepStrictEqual(errores, []);
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
