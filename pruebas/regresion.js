@@ -864,6 +864,47 @@ caso('Buscador: "mayonesas" y "cremosos" encuentran el producto en singular', as
   assert.deepStrictEqual(errores, []);
 });
 
+// ── Pedidos largos ──────────────────────────────────────────────────────
+caso('Pedido largo: conserva los precios mientras entran y avisa cuando falta algo', async (nav, base) => {
+  const extra = Array.from({ length: 100 }, (_, i) => ({ ...filasSupabase()[2], id: 'l' + i, sku: 'L' + i,
+    nombre: 'Queso cremoso marca numero ' + i, precio: 1234.5 + i }));
+  async function conProductos(cuantos) {
+    const pedido = {};
+    extra.slice(0, cuantos).forEach((p) => { pedido[p.id] = 2; });
+    const { pagina, contexto, registros } = await abrir(nav, base, { extra, storage: { catalogo_pedido_v1: JSON.stringify(pedido) } });
+    await esperarCatalogo(pagina);
+    await pagina.locator('#carrito').click();
+    await pagina.getByRole('radio', { name: 'Retiro' }).check();
+    const enlace = (await pagina.locator('#pedido-enviar').getAttribute('href')).split('?text=')[1];
+    assert.ok(enlace.length <= 3500, 'largo ' + enlace.length);
+    return { pagina, contexto, registros, texto: decodeURIComponent(enlace) };
+  }
+  const listados = (texto) => (texto.match(/Queso cremoso marca numero/g) || []).length;
+
+  let p = await conProductos(40);
+  assert.strictEqual(listados(p.texto), 40);
+  assert.strictEqual((p.texto.match(/2x Queso cremoso marca numero \d+ - \$ ?[\d.,]+/g) || []).length, 40);
+  assert.ok(await p.pagina.locator('#pedido-largo').isHidden());
+  await p.contexto.close();
+
+  p = await conProductos(60);
+  assert.strictEqual(listados(p.texto), 60);
+  assert.ok(p.texto.includes('Va sin precio por producto'));
+  assert.match(await p.pagina.locator('#pedido-largo').innerText(), /sin el precio de cada producto/);
+  await p.contexto.close();
+
+  p = await conProductos(100);
+  const afuera = 100 - listados(p.texto);
+  assert.ok(afuera > 0);
+  assert.ok(p.texto.includes('...y ' + afuera + ' productos mas'));
+  assert.match(await p.pagina.locator('#pedido-largo').innerText(), new RegExp(afuera + ' productos no entran'));
+  await p.pagina.locator('#pedido-enviar').click();
+  assert.match(await p.pagina.locator('#enviado-largo').innerText(), new RegExp(afuera + ' productos no entran'));
+  await p.pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.strictEqual(p.registros[0].p_items.length, 100);   // la base recibe todo
+  await p.contexto.close();
+});
+
 // ── Ejecucion ──────────────────────────────────────────────────────────
 (async () => {
   const s = await servidor();
