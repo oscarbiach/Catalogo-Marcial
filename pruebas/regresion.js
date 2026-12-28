@@ -555,7 +555,8 @@ caso('Entrega: umbral en pesos, descuento, retiro sin mínimo y misma modalidad 
   assert.match(decodeURIComponent(await enviar.getAttribute('href')), /Referido por Angel/);
   await enviar.click();
   await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
-  assert.strictEqual(registros[0].p_nota, 'Modalidad: Retiro\nCodigo informado: ARC1\nReservar para mañana');
+  assert.strictEqual(registros[0].p_nota, 'Modalidad: Retiro\nReservar para mañana');
+  assert.strictEqual(registros[0].p_codigo, 'ARC1');
   assert.deepStrictEqual(errores, []);
 });
 
