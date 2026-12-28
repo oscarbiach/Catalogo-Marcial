@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- Si cambia el tema inicial o el import map, actualizar los hashes según pruebas/regresion.js. -->
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-cI52R2n/lsAOEAzdifQRHxQ6PgvgFf7nkMp2dNnBUkU=' 'sha256-+EnAdRXXPM2MTK4uKUVhstO4Hu7M/c+ykk2CZ8Iw0jE='; frame-src https://challenges.cloudflare.com https://maps.google.com https://www.google.com; worker-src 'self'; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PRUEBA · botón atrás</title>
+<meta name="description" content="Distribuidora de alimentos en Santa Fe. Consultá el catálogo con precios y armá tu pedido por WhatsApp.">
+<meta name="theme-color" content="#F2F5F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/marca/logo/isotipo.svg" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="assets/marca/logo/isotipo-blanco.svg" media="(prefers-color-scheme: dark)">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Marcial Distribuidora">
+<meta property="og:description" content="Mira todo el catalogo con fotos y precios.">
+
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://drive.google.com">
+<link rel="preload" href="assets/marca/fuentes/manrope-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+
+<!-- El ?v=N obliga al navegador a bajar los archivos nuevos. Subilo cada vez
+     que actualices el sitio: si no, alguien que ya entro puede quedarse con
+     el HTML nuevo y el JavaScript viejo, y la pagina se rompe. Los modulos
+     de JavaScript llevan su ?v=N en el import map, al final del body. -->
+<!-- Identidad visual de Marcial: tokens (unico lugar con valores) y componentes
+     base. Van antes que styles.css, que usa sus variables. -->
+<link rel="stylesheet" href="assets/marca/tokens.css?v=40">
+<link rel="stylesheet" href="assets/marca/marcial.css?v=40">
+<link rel="stylesheet" href="assets/css/styles.css?v=47">
+
+<!-- Modo oscuro: apagado por ahora, el sitio se ve siempre claro. Para
+     volver a ofrecerlo, cambiar "no" por "si": reaparece el interruptor de la
+     barra y vuelve a seguir la preferencia del telefono. Los estilos oscuros
+     siguen en styles.css. -->
+<meta name="catalogo-modo-oscuro" content="no">
+
+<!-- Antes del primer pintado, para que no se vea el salto de claro a oscuro. -->
+<script>
+(function () {
+  var raiz = document.documentElement;
+  var meta = document.querySelector('meta[name="catalogo-modo-oscuro"]');
+  if (!meta || meta.content !== 'si') {
+    raiz.setAttribute('data-theme', 'light');
+    // La barra del navegador tambien clara, aunque el telefono este en oscuro.
+    var tinte = document.querySelector('meta[name="theme-color"][media*="dark"]');
+    if (tinte) tinte.setAttribute('content', '#F2F5F9');
+    return;
+  }
+  try {
+    var g = localStorage.getItem('vista_integrada_tema_v1');
+    var oscuro = g ? g === 'oscuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+    raiz.setAttribute('data-theme', oscuro ? 'dark' : 'light');
+  } catch (e) { /* sin localStorage: manda la preferencia del sistema */ }
+})();
+</script>
+<link rel="stylesheet" href="assets/css/inicio.css?v=70">
+</head>
+<body>
+
+
+<a class="saltar" href="#catalogo">Saltar al catálogo</a>
+
+<!-- ===================== Barra superior ===================== -->
+<header class="barra">
+  <a class="marca" href="#inicio" aria-label="Inicio">
+    <img class="logo-claro" src="assets/marca/logo/logo-horizontal.svg" alt="Marcial Distribuidora" width="164" height="30">
+    <img class="logo-oscuro" src="assets/marca/logo/logo-horizontal-blanco.svg" alt="" aria-hidden="true" width="164" height="30">
+  </a>
+
+  <div class="barra-buscar">
+    <svg class="lupa" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
+    </svg>
+    <input type="search" id="buscar" placeholder="Buscar" aria-label="Buscar producto" autocomplete="off">
+    <button class="buscar-cerrar" id="cerrar-buscar" type="button" aria-label="Cerrar la busqueda">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <button class="buscar-abrir" id="abrir-buscar" type="button" aria-label="Buscar producto" aria-expanded="false" aria-controls="buscar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+  </button>
+
+  <a class="boton-fantasma" id="cta-whatsapp" hidden target="_blank" rel="noopener">Consultar</a>
+
+  <!-- Visible solo con el modo oscuro habilitado (meta catalogo-modo-oscuro) -->
+  <button class="tema" id="tema" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro" hidden>
+    <span class="tema-pista"><span class="tema-bola"></span></span>
+  </button>
+</header>
+
+<!-- ===================== Portada ===================== -->
+
+<section class="portada" id="inicio" aria-labelledby="banner-titulo">
+  <img class="portada-foto" src="assets/img/reparto.webp" alt="" fetchpriority="high">
+  <div class="portada-cuerpo">
+    <div class="atencion" id="atencion"><span id="estado-retiro">Horarios de retiro</span> <span id="detalle-retiro"></span></div>
+    <h1 id="banner-titulo" tabindex="-1">Tu pedido, en camino</h1>
+    <p>Somos una distribuidora de alimentos de Santa Fe. Abastecemos comercios, cocinas y hogares de la zona.</p>
+    <div class="portada-acciones">
+      <a class="accion-catalogo" href="#catalogo-filtros">Ver catálogo <span aria-hidden="true">→</span></a>
+      <a id="ver-lista" hidden><span id="ver-lista-txt">Ver lista de precios</span></a>
+    </div>
+  </div>
+</section>
+<section class="contenedor guia panel-inicio" id="como-comprar" aria-labelledby="comprar-titulo">
+  <div class="cabecera-seccion">
+    <h2 id="comprar-titulo">Cómo comprar</h2>
+    <a class="ayuda-pedido" href="#preguntas-frecuentes"><span aria-hidden="true">?</span>Ayuda con tu pedido</a>
+  </div>
+  <ol class="pasos-compra">
+    <li><strong>Elegí tus productos</strong><span>Buscá por nombre o elegí una categoría.</span></li>
+    <li><strong>Revisá tu pedido</strong><span>Ajustá las cantidades y elegí envío o retiro.</span></li>
+    <li><strong>Enviá por WhatsApp</strong><span>Mandanos el detalle y coordinamos el pago y la entrega.</span></li>
+  </ol>
+  <div class="video-guia" id="reproductor-compra" hidden>
+    <video id="video-compra" playsinline preload="none" poster="assets/img/guia.jpg?v=3" aria-label="Cómo hacer un pedido en Marcial"></video>
+    <button class="video-guia-control" id="control-video-compra" type="button" aria-controls="video-compra" aria-label="Reproducir guía de compra">
+      <span class="video-guia-mando" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M6 3.5a1 1 0 0 1 1.5-.86l14 8.5a1 1 0 0 1 0 1.72l-14 8.5A1 1 0 0 1 6 20.5z"/></svg>
+        <span id="texto-video-compra" hidden></span>
+      </span>
+    </button>
+  </div>
+</section>
+<section class="contenedor" id="catalogo-destacados" aria-labelledby="destacados-titulo">
+  <div id="destacados" class="destacados panel-inicio" hidden>
+    <div class="cabecera-seccion">
+      <h2 id="destacados-titulo">Los más pedidos</h2>
+      <div class="controles-pista" id="dest-acciones" hidden>
+        <button id="dest-anterior" type="button" aria-label="Productos anteriores" aria-controls="destacados-pista">←</button>
+        <button id="dest-siguiente" type="button" aria-label="Productos siguientes" aria-controls="destacados-pista">→</button>
+      </div>
+    </div>
+    <div class="destacados-pista" id="destacados-pista"></div>
+  </div>
+</section>
+<section class="contenedor" id="categorias-fotos" aria-labelledby="categorias-titulo" hidden>
+  <div class="cabecera-seccion">
+    <h2 id="categorias-titulo">Comprá por categoría</h2>
+    <button type="button" class="enlace" id="ver-categorias" aria-expanded="false" aria-controls="accesos-categorias" hidden>Ver todas</button>
+  </div>
+  <div id="accesos-categorias" class="categorias-fotos"></div>
+</section>
+<section class="contenedor entrada" id="catalogo-filtros" aria-labelledby="catalogo-titulo">
+  <div class="cabecera-seccion">
+    <h2 id="catalogo-titulo" tabindex="-1">Catálogo completo</h2>
+    <button type="button" class="alternar-catalogo" id="alternar-catalogo" aria-expanded="true" aria-controls="catalogo-resultados">
+      <span>Cerrar catálogo</span><svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-chevron-down"/></svg>
+    </button>
+  </div>
+  <button type="button" id="ver-todo" hidden>Ver todo el catálogo</button>
+</section>
+
+<!-- ===================== Filtros ===================== -->
+<div class="catalogo-resultados" id="catalogo-resultados">
+<nav id="catalogo-controles" class="rail" aria-label="Filtros del catalogo">
+  <!-- En el celular la categoria queda fija arriba al bajar; marca y orden se
+       van con el scroll. -->
+  <div class="rail-categoria">
+    <select id="filtro-categoria" class="menu" aria-label="Filtrar por categoria">
+      <option value="">Todas las categorías</option>
+    </select>
+  </div>
+  <div class="rail-fin">
+    <select id="filtro-marca" class="menu" aria-label="Filtrar por marca" hidden>
+      <option value="">Todas las marcas</option>
+    </select>
+    <select id="orden" class="menu" aria-label="Ordenar">
+      <option value="destacados">Más pedidos</option>
+      <option value="nombre">A-Z</option>
+      <option value="precio-asc">Menor precio</option>
+      <option value="precio-desc">Mayor precio</option>
+    </select>
+  </div>
+</nav>
+
+<!-- ===================== Catalogo ===================== -->
+<main id="catalogo">
+  <p class="alerta aviso-datos" id="aviso-datos" role="status" hidden></p>
+  <div class="grilla" id="grilla" aria-live="polite"></div>
+
+  <p class="estado" id="estado-vacio" hidden>
+    Nada coincide con esa busqueda.
+    <button class="enlace" id="limpiar-filtros" type="button">Ver todo</button>
+  </p>
+
+  <div class="estado" id="estado-error" hidden>
+    <p id="estado-error-texto">No pudimos cargar el catalogo.</p>
+    <button class="boton-fantasma" id="reintentar" type="button">Reintentar</button>
+  </div>
+</main></div>
+
+<!-- ===================== Pie: contacto ===================== -->
+<section class="contenedor preguntas" id="preguntas-frecuentes" tabindex="-1">
+  <h2>Ayuda con tu pedido</h2>
+  <details><summary>¿Cómo hago un pedido?</summary><p>Sumá los productos, abrí «Mi pedido» y elegí envío o retiro. Al tocar «Enviar por WhatsApp» se abre el mensaje para que lo revises y nos lo mandes.</p></details>
+  <details><summary>¿A qué zonas hacen envíos?</summary><p data-condicion="envios"></p></details>
+  <details><summary>¿Hay un mínimo de compra?</summary><p data-condicion="minimo"></p></details>
+  <details><summary>¿Dónde y cuándo puedo retirar?</summary><p data-condicion="retiro"></p></details>
+  <details><summary>¿Cómo puedo pagar?</summary><p data-condicion="pagos"></p></details>
+  <details><summary>¿Cómo se calcula el total de los productos al peso?</summary><p>El carrito muestra un estimado. Confirmamos el importe con el peso final y el precio por kilo.</p></details>
+  <a class="ayuda-contacto" href="#contacto">Ver ubicación y contacto ↓</a>
+</section>
+<footer class="pie" id="contacto" tabindex="-1">
+  <a href="#inicio" class="marca-pie" aria-label="Volver al inicio">
+  <img class="pie-logo logo-claro" src="assets/marca/logo/logo-horizontal.svg" alt="Marcial Distribuidora" width="186" height="34">
+  <img class="pie-logo logo-oscuro" src="assets/marca/logo/logo-horizontal-blanco.svg" alt="" aria-hidden="true" width="186" height="34">
+  </a>
+  <h2 class="pie-titulo">Dónde encontrarnos</h2>
+  <p class="contacto-retiro" data-condicion="retiro"></p>
+  <div id="ubicacion" tabindex="-1" hidden>
+    <iframe id="mapa-retiro" title="Ubicación de Distribuidora Marcial" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <a id="como-llegar" target="_blank" rel="noopener">Cómo llegar en Google Maps ↗</a>
+  </div>
+  <!-- El numero es el boton: abre WhatsApp con un saludo -->
+  <a class="pie-whatsapp" id="pie-whatsapp" hidden target="_blank" rel="noopener">
+    <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path d="M16.04 3.2c-7.1 0-12.86 5.76-12.86 12.86 0 2.27.6 4.48 1.73 6.44L3.1 29.1l6.78-1.77a12.8 12.8 0 0 0 6.16 1.57h.01c7.09 0 12.85-5.76 12.85-12.85 0-3.44-1.34-6.66-3.77-9.09a12.76 12.76 0 0 0-9.09-3.76Zm0 23.13h-.01c-1.9 0-3.76-.51-5.39-1.48l-.38-.23-4.02 1.05 1.07-3.92-.25-.4a10.66 10.66 0 0 1-1.63-5.69c0-5.9 4.8-10.69 10.69-10.69 2.86 0 5.54 1.11 7.56 3.13a10.62 10.62 0 0 1 3.13 7.57c0 5.9-4.8 10.69-10.69 10.69Z"/>
+      <path d="M21.9 18.7c-.32-.16-1.9-.94-2.19-1.04-.3-.11-.51-.16-.72.16-.21.32-.83 1.04-1.02 1.25-.19.21-.37.24-.69.08-.32-.16-1.36-.5-2.58-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.5.14-.66.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55l-.61-.01c-.21 0-.56.08-.85.4-.29.32-1.11 1.09-1.11 2.65 0 1.57 1.14 3.08 1.3 3.29.16.21 2.25 3.43 5.45 4.81.76.33 1.36.53 1.82.67.77.25 1.46.21 2.01.13.61-.09 1.9-.78 2.16-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/>
+    </svg>
+    <span class="pie-whatsapp-txt">
+      <span class="pie-whatsapp-numero" id="pie-whatsapp-numero"></span>
+      <span class="pie-whatsapp-accion">Escribinos por WhatsApp</span>
+    </span>
+  </a>
+  <ul class="pie-contacto" id="pie-contacto"></ul>
+  <p class="pie-nota" id="pie-nota"></p>
+</footer>
+
+<!-- ===================== Ficha de producto ===================== -->
+<div class="velo" id="ficha-velo" hidden></div>
+
+<article class="ficha" id="ficha" hidden role="dialog" aria-modal="true" aria-labelledby="ficha-nombre">
+  <span class="ficha-agarre" aria-hidden="true"></span>
+  <button class="cerrar" id="ficha-cerrar" aria-label="Cerrar">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+
+  <div class="ficha-visual">
+    <div class="ficha-marco" id="ficha-marco">
+      <img id="ficha-img" alt="">
+    </div>
+    <div class="ficha-tiras" id="ficha-tiras"></div>
+  </div>
+
+  <div class="ficha-texto">
+    <div class="senias" id="ficha-etiquetas"></div>
+    <h2 id="ficha-nombre" class="display"></h2>
+    <p class="ficha-sub" id="ficha-sub"></p>
+    <div class="ficha-precio" id="ficha-precio"></div>
+    <p class="ficha-descripcion" id="ficha-descripcion"></p>
+    <p class="ficha-obs" id="ficha-obs" hidden></p>
+    <dl class="specs" id="ficha-specs"></dl>
+
+    <div class="ficha-acciones">
+      <label class="ficha-feteado" id="ficha-feteado-caja" hidden>
+        <input type="checkbox" id="ficha-feteado"> Servicio de feteado <span id="ficha-feteado-extra"></span>
+      </label>
+      <div class="ficha-sumar" id="ficha-sumar" hidden>
+        <div class="paso">
+          <button class="paso-btn" type="button" data-delta="-1" aria-label="Quitar uno">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <input class="paso-valor" id="ficha-cantidad" type="text" inputmode="numeric" value="1" aria-label="Cantidad">
+          <button class="paso-btn" type="button" data-delta="1" aria-label="Sumar uno">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <button class="boton" id="ficha-agregar" type="button">Sumar al pedido</button>
+      </div>
+
+      <a class="boton" id="ficha-whatsapp" hidden target="_blank" rel="noopener">Consultar</a>
+    </div>
+  </div>
+</article>
+
+<!-- ===================== Pedido ===================== -->
+<div class="velo" id="pedido-velo" hidden></div>
+
+<section class="pedido" id="pedido" hidden role="dialog" aria-modal="true" aria-labelledby="pedido-titulo">
+  <header class="pedido-cabeza">
+    <div class="remito-sello">
+      <h2 id="pedido-titulo" class="display">Pedido</h2>
+      <span class="remito-linea" id="remito-linea">Distribuidora Marcial</span>
+    </div>
+    <button class="cerrar" id="pedido-cerrar" aria-label="Cerrar el pedido">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <!-- Estado normal: la lista -->
+  <div class="pedido-vista" id="pedido-vista-lista">
+    <ul class="pedido-lineas" id="pedido-lineas"></ul>
+    <p class="pedido-vacio" id="pedido-vacio">
+      Tu pedido esta vacio. Tocá <span class="mas-inline" aria-hidden="true">+</span> en los productos que quieras.
+    </p>
+
+    <div class="pedido-pie" id="pedido-pie" hidden>
+      <p class="alerta" id="pedido-reemplaza" role="status" hidden>
+        Cambiaste un pedido que ya enviaste. Este lleva todo y reemplaza al <strong id="pedido-reemplaza-ref"></strong>.
+        Si querés hacer otro aparte, tocá <strong>Vaciar</strong> y empezá de nuevo.
+      </p>
+      <div class="pedido-total" id="pedido-total"></div>
+      <fieldset class="pedido-entrega" id="pedido-entrega">
+        <legend>¿Cómo lo querés recibir?</legend>
+        <div class="pedido-modalidades">
+          <label><input type="radio" name="modalidad-pedido" value="envio"> <span>Envío</span></label>
+          <label><input type="radio" name="modalidad-pedido" value="retiro"> <span>Retiro</span></label>
+        </div>
+        <p class="pedido-entrega-info" id="pedido-entrega-info" aria-live="polite">Elegí envío o retiro para continuar.</p>
+        <div class="pedido-envio-aviso" id="pedido-envio-aviso" hidden>
+          <p id="pedido-envio-faltante" role="status"></p>
+          <a id="pedido-consulta" target="_blank" rel="noopener" hidden>Consultar por WhatsApp</a>
+          <button type="button" id="pedido-elegir-retiro">Elegir retiro</button>
+          <button type="button" id="pedido-seguir-comprando">Sumar productos</button>
+        </div>
+      </fieldset>
+
+      <input id="pedido-nombre" class="campo" autocomplete="organization" maxlength="300" placeholder="Tu nombre o comercio">
+      <input id="pedido-nota" class="campo" maxlength="300" placeholder="Aclaraciones (opcional)">
+      <input id="pedido-codigo" class="campo" autocomplete="off" autocapitalize="characters" maxlength="32" placeholder="Codigo de descuento o referencia (opcional)">
+      <p class="pedido-codigo-ayuda" id="pedido-codigo-ayuda" aria-live="polite" hidden></p>
+
+      <p class="alerta" id="pedido-largo" hidden>
+        Tu pedido es largo. <span id="pedido-largo-motivo"></span>
+        Para mandarlo completo, tocá <strong>Copiar</strong> y pegalo en el chat.
+      </p>
+
+      <p class="pedido-codigo-ayuda">Vista previa · Este pedido es de prueba.</p><div class="pedido-verificacion" id="pedido-verificacion"></div>
+      <a class="boton boton-ancho" id="pedido-enviar" target="_blank" rel="noopener">Probar envío por WhatsApp</a>
+
+      <div class="pedido-menores">
+        <button class="enlace" id="pedido-copiar" type="button">Copiar</button>
+        <button class="enlace enlace-apagado" id="pedido-vaciar" type="button">Vaciar</button>
+        <span class="confirmar" id="pedido-vaciar-confirmar" hidden>
+          Vaciar?
+          <button class="enlace enlace-peligro" id="pedido-vaciar-si" type="button">Si</button>
+          <button class="enlace enlace-apagado" id="pedido-vaciar-no" type="button">No</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Estado tras enviar -->
+  <div class="pedido-vista" id="pedido-vista-enviado" hidden>
+    <div class="enviado">
+      <div class="enviado-marca" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
+      </div>
+      <h3 class="display">Vista previa del pedido</h3>
+      <p id="enviado-detalle"></p>
+      <p class="alerta" id="enviado-largo" hidden>
+        <span id="enviado-largo-motivo"></span>
+        Volvé a tu pedido, tocá <strong>Copiar</strong> y pegalo en el chat.
+      </p>
+      <p class="enviado-ref" id="enviado-ref"></p>
+      <p id="enviado-registro" role="status" hidden></p>
+      <button class="boton boton-ancho" id="enviado-nuevo" type="button">Empezar uno nuevo</button>
+      <button class="enlace" id="enviado-volver" type="button">Volver a mi pedido</button>
+    </div>
+  </div>
+</section>
+
+<a id="whatsapp-flotante" class="whatsapp-flotante" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp" hidden><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path d="M16.04 3.2c-7.1 0-12.86 5.76-12.86 12.86 0 2.27.6 4.48 1.73 6.44L3.1 29.1l6.78-1.77a12.8 12.8 0 0 0 6.16 1.57h.01c7.09 0 12.85-5.76 12.85-12.85 0-3.44-1.34-6.66-3.77-9.09a12.76 12.76 0 0 0-9.09-3.76Zm0 23.13h-.01c-1.9 0-3.76-.51-5.39-1.48l-.38-.23-4.02 1.05 1.07-3.92-.25-.4a10.66 10.66 0 0 1-1.63-5.69c0-5.9 4.8-10.69 10.69-10.69 2.86 0 5.54 1.11 7.56 3.13a10.62 10.62 0 0 1 3.13 7.57c0 5.9-4.8 10.69-10.69 10.69Z"/>
+      <path d="M21.9 18.7c-.32-.16-1.9-.94-2.19-1.04-.3-.11-.51-.16-.72.16-.21.32-.83 1.04-1.02 1.25-.19.21-.37.24-.69.08-.32-.16-1.36-.5-2.58-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.5.14-.66.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55l-.61-.01c-.21 0-.56.08-.85.4-.29.32-1.11 1.09-1.11 2.65 0 1.57 1.14 3.08 1.3 3.29.16.21 2.25 3.43 5.45 4.81.76.33 1.36.53 1.82.67.77.25 1.46.21 2.01.13.61-.09 1.9-.78 2.16-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/>
+    </svg></a>
+<button class="pedido-a-mano" id="carrito" type="button" hidden aria-expanded="false" aria-controls="pedido">
+  <svg class="ico" aria-hidden="true"><use href="assets/marca/iconos.svg#i-shopping-cart"/></svg>
+  Mi pedido <span id="carrito-cuenta">0</span>
+</button>
+
+<div class="nota" id="aviso" hidden></div>
+
+<!-- app.js es un modulo e importa la logica pura de contrato.js y pedido.js.
+     El import map les pone la misma ?v=N a esos archivos: subila junto con la
+     de app.js cada vez que cambie cualquiera de los tres. -->
+<script type="importmap">
+{
+  "imports": {
+    "./assets/js/contrato.js": "./assets/js/contrato.js?v=75",
+    "./assets/js/atencion.js": "./assets/js/atencion.js?v=64",
+    "./assets/js/inicio.js": "./assets/js/inicio.js?v=70",
+    "./assets/js/pedido.js": "./assets/js/pedido.js?v=71"
+  }
+}
+</script>
+<script src="config.js?v=71"></script>
+<script type="module" src="assets/js/app.js?v=80"></script>
+</body>
+</html>
