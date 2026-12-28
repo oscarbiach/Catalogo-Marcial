@@ -41,10 +41,10 @@ window.CATALOGO_CONFIG = {
     { codigo: 'ARC1', tipo: 'referencia', referencia: 'Referido por Angel' },
     { codigo: 'CYBERMARCIAL', tipo: 'descuento', porcentaje: 10, referencia: '10% de descuento' },
   ],
-  // Queda en false hasta aplicar 04-codigos-pedido.sql en Supabase. Mientras
-  // tanto, el codigo igual viaja guardado dentro de la nota del pedido y en
-  // WhatsApp, sin arriesgar que falle el registro de pedidos actual.
-  CODIGOS_SERVIDOR_ACTIVOS: false,
+  // En true exige tener aplicado 04-codigos-pedido.sql en Supabase: sin eso
+  // los pedidos no se registran. Antes de deshacer ese archivo, volver a false
+  // y publicar; asi el codigo viaja en la nota del pedido.
+  CODIGOS_SERVIDOR_ACTIVOS: true,
 
   // Selección «Recomendados por Marcial». El panel puede reemplazarla con
   // destacados_catalogo. «Los más pedidos» toma el orden de Supabase.
