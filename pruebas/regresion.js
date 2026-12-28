@@ -59,6 +59,12 @@ function servidor() {
       const ruta = path.join(RAIZ, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
       if (!ruta.startsWith(RAIZ) || !fs.existsSync(ruta)) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': TIPOS[path.extname(ruta)] || 'application/octet-stream' });
+      // Las pruebas del registro directo usan la RPC simulada, sin llamar a Cloudflare.
+      // H03 activa el widget con su propia clave y simula la Edge Function.
+      if (ruta === path.join(RAIZ, 'config.js')) {
+        res.end(fs.readFileSync(ruta, 'utf8') + "\nwindow.CATALOGO_CONFIG.TURNSTILE = { siteKey: '' };");
+        return;
+      }
       fs.createReadStream(ruta).pipe(res);
     });
     s.listen(0, '127.0.0.1', () => listo(s));
@@ -318,6 +324,32 @@ caso('H03 Con Turnstile activo: el pedido va a la Edge Function con el token', a
   assert.strictEqual(renderizados, 1);
   assert.strictEqual(reseteos, 1, 'el token se usa una sola vez');
   await contexto.close();
+});
+
+caso('H03 Si la verificación falla, WhatsApp se abre igual y se avisa que no quedó registrado', async (nav, base) => {
+  for (const falla of ['sin clave secreta', 'Cloudflare bloqueado']) {
+    const contexto = await nav.newContext({ serviceWorkers: 'block' });
+    await contexto.route(/config\.js/, async (r) => {
+      const texto = (await (await r.fetch()).text()) + "\nwindow.CATALOGO_CONFIG.TURNSTILE = { siteKey: 'clave-publica-de-prueba' };";
+      await r.fulfill({ status: 200, contentType: 'text/javascript', body: texto });
+    });
+    await contexto.route(/challenges\.cloudflare\.com/, (r) => falla === 'Cloudflare bloqueado' ? r.abort() : r.fulfill({ status: 200, contentType: 'text/javascript', body:
+      "window.turnstile = { render: function (sel, o) { setTimeout(function () { o.callback('token-123'); }); return 'w1'; }, reset: function () {} };" }));
+    await contexto.route(SB + '/functions/v1/registrar-pedido', (r) => r.fulfill({ status: 503, contentType: 'application/json',
+      body: JSON.stringify({ message: 'La verificacion de pedidos no esta configurada.', hint: 'sin_configurar' }) }));
+    const { pagina, registros } = await abrir(nav, base, { contexto });
+    await esperarCatalogo(pagina);
+    await sumar(pagina, '300', 2);
+    await pagina.locator('#carrito').click();
+    await pagina.getByRole('radio', { name: 'Retiro' }).check();
+    await pagina.waitForTimeout(100);
+    const whatsapp = contexto.waitForEvent('request', (r) => r.url().includes('wa.me'));
+    await pagina.locator('#pedido-enviar').click();
+    await whatsapp;
+    await pagina.locator('#enviado-registro.alerta').waitFor();
+    assert.strictEqual(registros.length, 0, falla);
+    await contexto.close();
+  }
 });
 
 caso('H05 Cache con forma invalida no bloquea la carga', async (nav, base) => {

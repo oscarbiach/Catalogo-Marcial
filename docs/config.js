@@ -56,7 +56,7 @@ window.CATALOGO_CONFIG = {
   // PUBLICA (site key) y cargar la secreta en Supabase. Guia:
   // supabase/LEEME-TURNSTILE.md. La clave secreta nunca va en este archivo.
   TURNSTILE: {
-    siteKey: '',
+    siteKey: '0x4AAAAAAG5S5AwW9yJGam3L',
   },
 
   // Avisos que se muestran en la ficha de ciertos productos. Cada regla mira el
