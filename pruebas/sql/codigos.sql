@@ -30,6 +30,16 @@ select 'codigos: uno apagado no descuenta', (r ->> 'descuento_importe')::numeric
   from public.registrar_pedido(gen_random_uuid(), '', '', '[{"id":"500","cantidad":1}]', 'CYBERMARCIAL') r;
 select 'codigos: una sola version de cada puerta', count(*) = 2 as ok
   from pg_proc where pronamespace = 'public'::regnamespace and proname in ('registrar_pedido', 'registrar_pedido_verificado');
+-- Puerta de la proteccion contra robots, con la proteccion encendida y la directa cerrada.
+revoke execute on function public.registrar_pedido(uuid, text, text, jsonb, text) from anon;
+select 'codigos: con la puerta directa cerrada, anon no entra', not has_function_privilege('anon', 'public.registrar_pedido(uuid,text,text,jsonb,text)', 'execute') as ok;
+update codigos_pedido set activo = true where codigo = 'CYBERMARCIAL';
+set local role service_role;
+select 'codigos: la puerta verificada descuenta', (r ->> 'total_con_descuento')::numeric = 1111.09 as ok
+  from public.registrar_pedido_verificado(p_ip => '198.51.100.50', p_ref => gen_random_uuid(), p_cliente => '', p_nota => '', p_items => '[{"id":"500","cantidad":1}]', p_codigo => 'CYBERMARCIAL') r;
+select 'codigos: la puerta verificada anda sin codigo', (r ->> 'total_con_descuento')::numeric = 1234.55 as ok
+  from public.registrar_pedido_verificado(p_ip => '198.51.100.50', p_ref => gen_random_uuid(), p_cliente => '', p_nota => '', p_items => '[{"id":"500","cantidad":1}]') r;
+reset role;
 select 'codigos: permisos', not has_table_privilege('anon', 'codigos_pedido', 'select')
     and not has_function_privilege('anon', 'public.registrar_pedido_con_codigo(text,uuid,text,text,text,jsonb)', 'execute')
     and not has_function_privilege('anon', 'public.registrar_pedido_verificado(text,uuid,text,text,jsonb,text)', 'execute') as ok;
