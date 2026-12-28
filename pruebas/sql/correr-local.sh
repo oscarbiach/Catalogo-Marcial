@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Crea un Postgres temporal, aplica 01/02/03/05 con los stubs y corre casos.sql
-# y feteado.sql.
+# Crea un Postgres temporal, aplica supabase/*.sql con los stubs y corre
+# los casos de esta carpeta.
 # Requiere los binarios de PostgreSQL (initdb, pg_ctl, psql). No usa red.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -24,7 +24,12 @@ $PSQL -At -F ' | ' -f "$RAIZ/pruebas/sql/casos.sql"
 $PSQL -At -F ' | ' -f "$RAIZ/pruebas/sql/feteado.sql"
 # Con los codigos de descuento aplicados (04): el 10% va sobre el total ya feteado.
 $PSQL -f "$RAIZ/supabase/04-codigos-pedido.sql" >/dev/null 2>&1
+# Se corre dos veces: tiene que ser re-ejecutable.
+$PSQL -f "$RAIZ/supabase/04-codigos-pedido.sql" >/dev/null 2>&1
 $PSQL -At -F ' | ' -f "$RAIZ/pruebas/sql/feteado-con-codigo.sql"
+$PSQL -At -F ' | ' -f "$RAIZ/pruebas/sql/codigos.sql"
+$PSQL -f "$RAIZ/supabase/04-vuelta-atras.sql" >/dev/null 2>&1
+$PSQL -At -F ' | ' -f "$RAIZ/pruebas/sql/codigos-vuelta-atras.sql"
 # Vuelta atras: con 03 de nuevo, un pedido con "feteado" entra sin recargo.
 $PSQL -f "$RAIZ/supabase/03-pedidos.sql" >/dev/null 2>&1
 $PSQL -At -F ' | ' -f "$RAIZ/pruebas/sql/feteado-vuelta-atras.sql"

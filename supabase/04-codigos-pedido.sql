@@ -1,12 +1,28 @@
 -- ===================================================================
 --  CODIGOS DE DESCUENTO Y REFERENCIA DEL CATALOGO
 --
---  Correr despues de 03-pedidos.sql y antes de publicar el app.js que
---  envia p_codigo. Es idempotente: no borra pedidos ni codigos existentes.
+--  Guarda en cada pedido el codigo usado, el descuento y el total final:
+--    total_estimado        total de los productos, sin descuento
+--    descuento_importe     lo que se descuenta
+--    total_con_descuento   lo que paga el cliente (igual que en WhatsApp)
+--  Los pedidos anteriores no se tocan (ahi total_con_descuento queda vacio).
+--
+--  Orden para activarlo:
+--    1. Correr este archivo (despues de 03; con 05 ya aplicado o no, da igual).
+--       El sitio publicado sigue andando sin cambios.
+--    2. Recien entonces poner CODIGOS_SERVIDOR_ACTIVOS en true en config.js.
+--       Al reves no: el sitio mandaria un dato que la base no conoce y los
+--       pedidos no se registrarian.
+--  Es re-ejecutable: no borra pedidos ni codigos existentes. Si se vuelve a
+--  correr 03, hay que correr de nuevo este archivo.
+--  Para volver atras: 04-vuelta-atras.sql (ver las instrucciones ahi).
 --
 --  Los codigos los valida la base. La lista que aparece en config.js solo
 --  mejora la experiencia visual; nunca decide un descuento por si sola.
 -- ===================================================================
+
+begin;
+set local lock_timeout = '3s';
 
 alter table pedidos_catalogo add column if not exists codigo_promocional text;
 alter table pedidos_catalogo add column if not exists referencia_promocional text;
@@ -53,6 +69,7 @@ declare
   v_total numeric(14,2);
   v_descuento numeric(14,2) := 0;
   v_total_final numeric(14,2);
+  v_nota text := coalesce(p_nota, '');
 begin
   -- La idempotencia prevalece: si la referencia ya fue registrada, se devuelve
   -- exactamente el beneficio original aunque el cliente vuelva a tocar el UI.
@@ -67,19 +84,17 @@ begin
       'total_con_descuento', coalesce(v_pedido.total_con_descuento, v_pedido.total_estimado));
   end if;
 
+  -- Un codigo mal escrito o vencido no frena el pedido: entra sin descuento y
+  -- queda anotado para revisarlo, como avisa el sitio al escribirlo.
   if v_codigo <> '' then
-    if length(v_codigo) > 32 or v_codigo !~ '^[A-Z0-9_-]+$' then
-      raise exception using errcode = 'P0001', hint = 'codigo_invalido',
-        message = 'El codigo ingresado no es valido.';
-    end if;
     select * into v_regla from codigos_pedido where codigo = v_codigo and activo;
     if not found then
-      raise exception using errcode = 'P0001', hint = 'codigo_invalido',
-        message = 'El codigo ingresado no esta vigente.';
+      v_nota := 'Codigo a validar: ' || left(v_codigo, 32) || E'\n' || v_nota;
+      v_codigo := '';
     end if;
   end if;
 
-  v_resultado := public._registrar_pedido(p_ip, p_ref, p_cliente, p_nota, p_items);
+  v_resultado := public._registrar_pedido(p_ip, p_ref, p_cliente, v_nota, p_items);
   select * into v_pedido from pedidos_catalogo where id = (v_resultado->>'id')::uuid;
   v_total := v_pedido.total_estimado;
 
@@ -107,6 +122,11 @@ $$;
 
 revoke all on function public.registrar_pedido_con_codigo(text, uuid, text, text, text, jsonb) from public, anon, authenticated;
 
+-- Las versiones sin p_codigo se quitan: si quedaran las dos, una llamada sin
+-- codigo seria ambigua y fallaria. La nueva acepta las dos formas.
+drop function if exists public.registrar_pedido(uuid, text, text, jsonb);  -- revisado: se reemplaza en esta misma transaccion
+drop function if exists public.registrar_pedido_verificado(text, uuid, text, text, jsonb);  -- revisado: se reemplaza en esta misma transaccion
+
 -- Puerta directa del sitio (sin Turnstile).
 create or replace function public.registrar_pedido(
   p_ref uuid, p_cliente text, p_nota text, p_items jsonb, p_codigo text default null
@@ -132,7 +152,7 @@ end;
 $$;
 
 revoke all on function public.registrar_pedido(uuid, text, text, jsonb, text) from public, authenticated;
-grant execute on function public.registrar_pedido(uuid, text, text, jsonb, text) to anon;
+grant execute on function public.registrar_pedido(uuid, text, text, jsonb, text) to anon;  -- revisado: es la puerta publica del sitio
 
 -- Puerta que usa la Edge Function cuando Turnstile esta encendido.
 create or replace function public.registrar_pedido_verificado(
@@ -148,6 +168,11 @@ $$;
 
 revoke all on function public.registrar_pedido_verificado(text, uuid, text, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.registrar_pedido_verificado(text, uuid, text, text, jsonb, text) to service_role;
+
+commit;
+
+-- La API relee las funciones al terminar.
+notify pgrst, 'reload schema';
 
 -- Administracion de campanas (cambiar solo estos datos; no editar la funcion):
 -- update codigos_pedido set activo = false where codigo = 'CYBERMARCIAL';
