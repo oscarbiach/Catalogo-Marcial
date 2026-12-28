@@ -56,6 +56,9 @@ Subir `?v=N` de `config.js` en `index.html` y publicar.
    ```sql
    revoke execute on function public.registrar_pedido(uuid, text, text, jsonb) from anon;
    ```
+   Si ya se corrió `04-codigos-pedido.sql`, la función tiene un dato más: usar
+   `registrar_pedido(uuid, text, text, jsonb, text)`, acá y para volver atrás.
+   Correr de nuevo 03 o 04 vuelve a abrir la puerta directa: repetir este paso.
 
 **Para volver atrás:** vaciar `siteKey` en `config.js` y devolver el permiso con
 `grant execute on function public.registrar_pedido(uuid, text, text, jsonb) to anon;`.
