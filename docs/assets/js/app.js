@@ -10,7 +10,7 @@
 import {
   ESQUEMA_CACHE, normalizar, redondear2, comoTexto, comoNumero,
   normalizarCatalogo, aplicarReglasCaja,
-  tienePropia, textoBienFormado,
+  tienePropia, textoBienFormado, coincidePalabra,
 } from './contrato.js';
 import {
   unidadDe, soloPorCaja, contenidoCaja, precioDeLinea,
@@ -36,6 +36,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   var CLAVE_ENVIADO = 'catalogo_enviado_v1';
   var CLAVE_REF = 'catalogo_pedido_ref_v1';
   var CLAVE_FETEADO = 'catalogo_feteado_v1';
+  var CLAVE_ULTIMO_ENVIO = 'catalogo_ultimo_envio_v1';
   var CLAVE_REGLAS_CAJA = 'catalogo_reglas_caja_v1';
   var CLAVE_TEMA = 'catalogo_tema_v1';
   // El modo oscuro se habilita desde el <meta name="catalogo-modo-oscuro"> de
@@ -85,6 +86,8 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     // [AUDITORIA H02] Referencia unica del intento de pedido. Se mantiene en
     // los reintentos (idempotencia) y se renueva cuando cambia el contenido.
     refPedido: null,
+    // Ultimo envio de este pedido: { ref, reemplaza, cuando }. Ver refReemplazada.
+    ultimoEnvio: null,
     // [AUDITORIA H06] Cuando se trajo por ultima vez el catalogo de la red.
     ultimaConsulta: 0,
     consultando: null,
@@ -109,16 +112,18 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
 
   // Copias locales que ya estaban publicadas para evitar miniaturas opacas.
   var IMAGENES_LOCALES_CON_ALFA = {
-    '1r13tNquZOjs4Rf5PVge2DKLBOdh80F7H': 'assets/img/productos/blend-hamburguesa-premium.png',
-    '1ReHcu7slZUdOWw9LX93UnVFr_Sto5Owx': 'assets/img/productos/blend-hamburguesa-comun.png',
-    '1yyVbxm7LnLenS2iKb0YArYZ-aaxwwoRS': 'assets/img/productos/one-fry-bolsa.png',
-    '1F8D6yIA_esyUuDC_W2ahVDxjasNMtFVy': 'assets/img/productos/one-fry-caja.png'
+    '1r13tNquZOjs4Rf5PVge2DKLBOdh80F7H': 'assets/img/productos/blend-hamburguesa-premium.webp',
+    '1ReHcu7slZUdOWw9LX93UnVFr_Sto5Owx': 'assets/img/productos/blend-hamburguesa-comun.webp',
+    '1yyVbxm7LnLenS2iKb0YArYZ-aaxwwoRS': 'assets/img/productos/one-fry-bolsa.webp',
+    '1F8D6yIA_esyUuDC_W2ahVDxjasNMtFVy': 'assets/img/productos/one-fry-caja.webp'
   };
 
   function urlImagen(fileId) {
     if (IMAGENES_LOCALES_CON_ALFA[fileId]) return IMAGENES_LOCALES_CON_ALFA[fileId];
-    // s0 pide la imagen completa. Pedir w480, incluso como PNG, aplana el alfa.
-    return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=s0';
+    // Unas 20 veces mas liviana que el original (=s0) y conserva el fondo
+    // transparente. No bajar de 640: hasta unos 513 px Google puede devolver una
+    // miniatura guardada sin transparencia. -rw-v1 es WebP comprimido.
+    return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=w1000-rw-v1';
   }
 
   // Drive sigue siendo la fuente principal para reflejar cambios hechos al mismo archivo.
@@ -509,7 +514,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     }
     var cliente = datosCliente();
     var codigo = normalizarCodigoPedido($('pedido-codigo').value);
-    var notas = [textoModalidad()];
+    var notas = [textoModalidad(), textoReemplazo()];
     // Compatibilidad durante la migracion: el codigo queda registrado aunque
     // la funcion antigua de Supabase todavia no tenga el parametro p_codigo.
     if (codigo && !CFG.CODIGOS_SERVIDOR_ACTIVOS) {
@@ -1130,7 +1135,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       if (estado.filtro.marca && p.marca !== estado.filtro.marca) return false;
       if (!palabras.length) return true;
       // [AUDITORIA H16] heno viene normalizado de normalizarCatalogo.
-      return palabras.every(function (palabra) { return p.heno.indexOf(palabra) > -1; });
+      return palabras.every(function (palabra) { return coincidePalabra(p, palabra); });
     });
 
     if (estado.orden === 'nombre') {
@@ -2052,6 +2057,46 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     try { localStorage.removeItem(CLAVE_REF); } catch (err) { /* nada que hacer */ }
   }
 
+  /**
+   * Un pedido ya enviado que se cambia (otro producto, otra nota) sale con otra
+   * ref y vuelve a llevar todo lo anterior. Sin aviso parecen dos pedidos, asi
+   * que el nuevo dice a cual reemplaza, en WhatsApp y en la nota de la base.
+   * Se recuerda aparte de `enviadoEn`, que se borra al volver a la lista.
+   */
+  function anotarUltimoEnvio(ref) {
+    var anterior = refReemplazada();
+    estado.ultimoEnvio = { ref: ref, reemplaza: anterior, cuando: Date.now() };
+    try { localStorage.setItem(CLAVE_ULTIMO_ENVIO, JSON.stringify(estado.ultimoEnvio)); } catch (err) { /* vale para esta visita */ }
+  }
+
+  function leerUltimoEnvio() {
+    try {
+      var e = JSON.parse(localStorage.getItem(CLAVE_ULTIMO_ENVIO) || 'null');
+      return e && typeof e.ref === 'string' && typeof e.cuando === 'number'
+        ? { ref: e.ref, reemplaza: typeof e.reemplaza === 'string' ? e.reemplaza : '', cuando: e.cuando } : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function olvidarUltimoEnvio() {
+    estado.ultimoEnvio = null;
+    try { localStorage.removeItem(CLAVE_ULTIMO_ENVIO); } catch (err) { /* nada que hacer */ }
+  }
+
+  /** Ref del pedido ya enviado al que reemplaza el actual, o '' si a ninguno. */
+  function refReemplazada() {
+    var e = estado.ultimoEnvio;
+    if (!e || Date.now() - e.cuando > HORAS_HASTA_OLVIDAR * 3600 * 1000) return '';
+    // Reintentar el mismo pedido conserva el aviso con el que salio.
+    return e.ref === estado.refPedido ? e.reemplaza : e.ref;
+  }
+
+  function textoReemplazo() {
+    var ref = refReemplazada();
+    return ref ? 'Reemplaza al pedido: ' + refCorta(ref) : '';
+  }
+
   /** Lo que se le muestra al cliente como numero de pedido. */
   function refCorta(ref) {
     return String(ref || '').slice(0, 8).toUpperCase();
@@ -2060,6 +2105,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   function guardarPedido() {
     if (!Object.keys(estado.pedido).length) {
       modalidadPedido = '';
+      olvidarUltimoEnvio();
       try { localStorage.removeItem(CLAVE_MODALIDAD); } catch (err) { /* sin almacenamiento */ }
     }
     // El feteado solo vale para lo que sigue en el pedido.
@@ -2110,6 +2156,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     estado.feteado = leerFeteado();
     modalidadPedido = leerModalidad();
     estado.refPedido = leerRef();
+    estado.ultimoEnvio = leerUltimoEnvio();
     var enviado = null;
     try { enviado = parseInt(localStorage.getItem(CLAVE_ENVIADO) || '', 10); } catch (err) { /* */ }
 
@@ -2240,6 +2287,9 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var lineas = lineasDelPedido();
     var hayLineas = lineas.length > 0;
 
+    var reemplazada = refReemplazada();
+    $('pedido-reemplaza').hidden = !reemplazada;
+    $('pedido-reemplaza-ref').textContent = refCorta(reemplazada);
     $('pedido-vacio').hidden = hayLineas;
     $('pedido-pie').hidden = !hayLineas;
 
@@ -2399,6 +2449,10 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
       if (id === 'pedido-codigo') {
         $('pedido-codigo').value = normalizarCodigoPedido($('pedido-codigo').value);
         renovarRef();
+      } else if (estado.ultimoEnvio && estado.ultimoEnvio.ref === estado.refPedido) {
+        // La base ignora una ref repetida: sin renovarla, el nombre o la nota
+        // corregidos despues de enviar no se guardarian.
+        renovarRef();
       }
       try {
         localStorage.setItem(CLAVE_CLIENTE, JSON.stringify({
@@ -2416,12 +2470,13 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    * Solo lee: no escribe, asi dos pestanias no se rebotan eventos.
    */
   window.addEventListener('storage', function (evento) {
-    if (evento.key !== null && [CLAVE_PEDIDO, CLAVE_ENVIADO, CLAVE_REF, CLAVE_FETEADO, CLAVE_MODALIDAD].indexOf(evento.key) === -1) return;
+    if (evento.key !== null && [CLAVE_PEDIDO, CLAVE_ENVIADO, CLAVE_REF, CLAVE_FETEADO, CLAVE_MODALIDAD, CLAVE_ULTIMO_ENVIO].indexOf(evento.key) === -1) return;
     var antes = Object.keys(estado.pedido);
     estado.pedido = leerPedido();
     estado.feteado = leerFeteado();
     modalidadPedido = leerModalidad();
     estado.refPedido = leerRef();
+    estado.ultimoEnvio = leerUltimoEnvio();
     var enviado = null;
     try { enviado = parseInt(localStorage.getItem(CLAVE_ENVIADO) || '', 10); } catch (err) { /* */ }
     estado.enviadoEn = enviado && !isNaN(enviado) ? enviado : null;
@@ -2447,13 +2502,14 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    * Arma el texto del pedido. Detallado incluye cantidades y subtotales;
    * compacto, solo "2x Producto".
    */
-  function textoDelPedido(lineas, compacto, tope, sinCliente) {
+  function textoDelPedido(lineas, modo, tope, sinCliente) {
     var config = (estado.datos && estado.datos.config) || {};
     var conPrecios = mostrarPrecios();
     // [AUDITORIA H02] La referencia une el mensaje con el registro en la base.
     // Formato pedido por el usuario (19/10/2026): Ref y Cliente arriba, productos sin numerar
     // y, en la panceta, siempre si va feteada o no.
     var partes = ['*Pedido - ' + (config.negocio_nombre || 'Catalogo') + '*', 'Ref: ' + refCorta(refDelPedido())];
+    if (textoReemplazo()) partes.push(textoReemplazo());
     partes.push(textoModalidad());
     var cliente = datosCliente();
     if (!sinCliente) {
@@ -2473,12 +2529,21 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     visibles.forEach(function (l) {
       var p = l.producto;
       var fet = admiteFeteado(p) ? (l.feteado ? 'Feteada (' + textoRecargo() + ')' : 'Sin fetear') : '';
-      if (compacto) { partes.push(l.cantidad + 'x ' + p.nombre + (fet ? ' - ' + fet.toLowerCase() : '')); return; }
+      var conSubtotal = conPrecios && l.subtotal !== null;
+      if (modo === 'compacto') { partes.push(l.cantidad + 'x ' + p.nombre + (fet ? ' - ' + fet.toLowerCase() : '')); return; }
+      if (modo === 'corto') {
+        var unidad = unidadDe(p, l.cantidad);
+        var cuanto = /^unidad/.test(unidad) ? l.cantidad + 'x ' : l.cantidad + ' ' + unidad + ' de ';
+        partes.push([cuanto + p.nombre, fet && fet.toLowerCase(),
+          // El espacio fijo del precio ocupa el doble en el enlace.
+          conSubtotal && formatearPrecio(l.subtotal, p.moneda).replace(/\s/g, ' ')].filter(Boolean).join(' - '));
+        return;
+      }
       var titulo = p.nombre + (p.sku ? ' (' + p.sku + ')' : '');
       var renglon = '   ' + l.cantidad + ' ' + unidadDe(p, l.cantidad);
       if (soloPorCaja(p)) renglon += ' de ' + contenidoCaja(p);
       else if (seCuentaPorCaja(p) && p.unidadesCaja > 1) renglon += ' de ' + p.unidadesCaja;
-      if (conPrecios && l.subtotal !== null) renglon += ' - ' + formatearPrecio(l.subtotal, p.moneda);
+      if (conSubtotal) renglon += ' - ' + formatearPrecio(l.subtotal, p.moneda);
       partes.push(titulo, renglon);
       if (fet) partes.push('   ' + fet);
     });
@@ -2488,6 +2553,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     }
 
     if (conPrecios) {
+      if (modo === 'compacto') partes.push('', '(Va sin precio por producto)');
       // El total es SIEMPRE el del pedido completo, aunque el detalle venga
       // recortado: mandar un total parcial haria cotizar de menos.
       if (beneficio && beneficio.tipo === 'descuento' && beneficio.importe !== null) {
@@ -2514,27 +2580,30 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
    * el mayor numero de lineas que entra (busqueda binaria) y, si ni con una
    * linea alcanza, deja afuera los datos del cliente. Siempre devuelve un
    * texto que entra.
+   *
+   * Orden: completo; un renglon por producto con precio; lo mismo sin precio
+   * (`sinPrecios`); y si tampoco entra, `afuera` cuenta los que no se listan.
    */
   function textoQueEntra(lineas) {
     var cabe = function (t) { return encodeURIComponent(t).length <= LIMITE_URL; };
 
-    var detallado = textoDelPedido(lineas, false);
-    if (cabe(detallado)) return { texto: detallado, recortado: false };
+    var completo = ['detallado', 'corto'].map(function (modo) { return textoDelPedido(lineas, modo); }).filter(cabe)[0];
+    if (completo) return { texto: completo, sinPrecios: false, afuera: 0 };
 
-    var compacto = textoDelPedido(lineas, true);
-    if (cabe(compacto)) return { texto: compacto, recortado: false };
+    var compacto = textoDelPedido(lineas, 'compacto');
+    if (cabe(compacto)) return { texto: compacto, sinPrecios: mostrarPrecios(), afuera: 0 };
 
-    var sinCliente = !cabe(textoDelPedido(lineas, true, 1));
+    var sinCliente = !cabe(textoDelPedido(lineas, 'compacto', 1));
     var bajo = 1, alto = lineas.length - 1;
     while (bajo < alto) {
       var medio = Math.ceil((bajo + alto) / 2);
-      if (cabe(textoDelPedido(lineas, true, medio, sinCliente))) bajo = medio;
+      if (cabe(textoDelPedido(lineas, 'compacto', medio, sinCliente))) bajo = medio;
       else alto = medio - 1;
     }
-    var texto = textoDelPedido(lineas, true, bajo, sinCliente);
+    var texto = textoDelPedido(lineas, 'compacto', bajo, sinCliente);
     // Ultima red: un nombre de producto absurdo no puede romper el enlace.
     while (!cabe(texto)) texto = Array.from(texto).slice(0, Math.floor(Array.from(texto).length * 0.9)).join('');
-    return { texto: texto, recortado: true };
+    return { texto: texto, sinPrecios: mostrarPrecios(), afuera: Math.max(0, lineas.length - bajo) };
   }
 
 
@@ -2582,8 +2651,19 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
         ? 'Primero necesitamos cotizar el total en pesos. Consultanos o elegí retiro.'
         : 'Te faltan ' + formatearPrecio(entrega.faltante, 'ARS') + ' para el envío.';
     }
+    if (entrega.permitido) $('pedido-entrega').classList.remove('falta');
     $('pedido-copiar').disabled = !entrega.permitido || !lineas.length || !pedidosActivos();
     return entrega.permitido;
+  }
+
+  /** Tocaron Enviar sin poder enviar: lleva a lo que falta, que puede estar fuera de la vista. */
+  function senalarEntrega() {
+    var caja = $('pedido-entrega');
+    var foco = modalidadPedido ? $('pedido-elegir-retiro') : caja.querySelector('input');
+    caja.classList.add('falta');
+    foco.focus({ preventScroll: true });
+    caja.scrollIntoView({ block: 'center', behavior: quietud.matches ? 'instant' : 'smooth' });
+    avisar(modalidadPedido ? $('pedido-envio-faltante').textContent : 'Falta elegir envío o retiro');
   }
 
   function elegirModalidad(valor) {
@@ -2609,6 +2689,10 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     $('catalogo-filtros').scrollIntoView({ behavior: quietud.matches ? 'instant' : 'smooth' });
   });
 
+  function textoAfuera(cuantos) {
+    return cuantos === 1 ? '1 producto no entra en el mensaje.' : cuantos + ' productos no entran en el mensaje.';
+  }
+
   function prepararEnvio(lineas) {
     var config = (estado.datos && estado.datos.config) || {};
     var boton = $('pedido-enviar');
@@ -2624,7 +2708,9 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var armado = textoQueEntra(lineas);
     boton.href = 'https://wa.me/' + String(config.whatsapp).replace(/[^0-9]/g, '') +
       '?text=' + encodeURIComponent(armado.texto);
-    $('pedido-largo').hidden = !armado.recortado;
+    $('pedido-largo').hidden = !armado.sinPrecios && !armado.afuera;
+    $('pedido-largo-motivo').textContent = armado.afuera
+      ? textoAfuera(armado.afuera) : 'El mensaje sale sin el precio de cada producto.';
   }
 
   /**
@@ -2638,6 +2724,9 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     $('enviado-detalle').textContent = 'Abrimos WhatsApp con tu pedido (' + cuantos +
       (mostrarPrecios() ? ', ' + textoTotalConBeneficio(lineas) : '') +
       '). Para que nos llegue, toca Enviar en WhatsApp.';
+    var afuera = textoQueEntra(lineas).afuera;
+    $('enviado-largo').hidden = !afuera;
+    $('enviado-largo-motivo').textContent = afuera ? textoAfuera(afuera) : '';
     $('enviado-ref').textContent = estado.refPedido ? 'Pedido ' + refCorta(estado.refPedido) : '';
   }
 
@@ -2673,6 +2762,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var lineas = lineasDelPedido();
     if (!$('pedido-enviar').hasAttribute('href') || !lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) {
       evento.preventDefault();
+      if (lineas.length && pedidosActivos()) senalarEntrega();
       return;
     }
 
@@ -2680,6 +2770,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
     var ref = refDelPedido();
     if (registrosEnCurso.has(ref)) { evento.preventDefault(); return; }
     registrosEnCurso.add(ref);
+    anotarUltimoEnvio(ref);
     marcarEnviado(Date.now());
     resumenEnviado(lineas);
     mostrarRegistro({ estado: 'enviando' }, lineas);
@@ -2708,7 +2799,7 @@ import { iniciarPortada, iniciarVideoCompra, configurarInicio, rubroValido, coin
   $('pedido-copiar').addEventListener('click', function () {
     var lineas = lineasDelPedido();
     if (!lineas.length || !pedidosActivos() || !estadoEntrega(lineas).permitido) return;
-    var texto = textoDelPedido(lineas, false);   // al copiar no hay limite de largo
+    var texto = textoDelPedido(lineas, 'detallado');   // al copiar no hay limite de largo
 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(texto)

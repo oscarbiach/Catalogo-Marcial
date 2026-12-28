@@ -135,7 +135,7 @@ caso('Una foto nueva conserva el fondo transparente en la grilla y la ficha', as
   const idFoto = 'foto-nueva-con-alfa';
   const producto = { ...filasSupabase()[0], id: 'foto-prueba', nombre: 'Producto de prueba', imagenes: [idFoto] };
   const { pagina, contexto } = await abrir(nav, base, { extra: [producto] });
-  const original = 'https://lh3.googleusercontent.com/d/' + idFoto + '=s0';
+  const original = 'https://lh3.googleusercontent.com/d/' + idFoto + '=w1000-rw-v1';
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEElEQVR4nGNgQAb/GRj+AwAFDQH/OH1KHAAAAABJRU5ErkJggg==', 'base64');
   function esperarFoto(selector, url) {
     return pagina.waitForFunction(({ selector, url }) => {
@@ -748,6 +748,189 @@ Object.entries(FUNCIONES_QUE_FALTAN).forEach(([cual, sacar]) => {
       assert.deepStrictEqual(errores, []);
     } finally { await contexto.close(); }
   });
+});
+
+// ── Pedidos repetidos: cambiar algo despues de enviar ───────────────────
+const enviarPedido = async (pagina) => {
+  await pagina.locator('#pedido-enviar').click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+};
+const mensajeDe = async (pagina) => decodeURIComponent(await pagina.locator('#pedido-enviar').getAttribute('href'));
+const cortaDe = (registro) => registro.p_ref.slice(0, 8).toUpperCase();
+
+caso('Repetidos: sumar algo despues de enviar avisa que reemplaza al pedido anterior', async (nav, base) => {
+  const { pagina, registros } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300', 2);
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
+  assert.ok(await pagina.locator('#pedido-reemplaza').isHidden());
+  await enviarPedido(pagina);
+  assert.ok(!registros[0].p_nota.includes('Reemplaza'));
+
+  // Recargar no lo olvida: es lo que pasa al volver de WhatsApp en el celular
+  await pagina.reload();
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '105');
+  await pagina.locator('#carrito').click();
+  assert.match(await pagina.locator('#pedido-reemplaza').innerText(), new RegExp(cortaDe(registros[0])));
+  assert.ok((await mensajeDe(pagina)).includes('Reemplaza al pedido: ' + cortaDe(registros[0])));
+  await enviarPedido(pagina);
+  assert.notStrictEqual(registros[1].p_ref, registros[0].p_ref);
+  assert.ok(registros[1].p_nota.includes('Reemplaza al pedido: ' + cortaDe(registros[0])));
+
+  // Reintentar el segundo sin cambios: misma ref y mismo aviso
+  await pagina.locator('#enviado-volver').click();
+  await enviarPedido(pagina);
+  assert.deepStrictEqual(registros[2], registros[1]);
+
+  // Un tercer cambio reemplaza al segundo, no al primero
+  await pagina.locator('#enviado-volver').click();
+  await pagina.locator('#pedido-lineas [data-accion="sumar"]').first().click();
+  await enviarPedido(pagina);
+  assert.ok(registros[3].p_nota.includes('Reemplaza al pedido: ' + cortaDe(registros[1])));
+});
+
+caso('Repetidos: cambiar nombre o nota despues de enviar llega a la base; antes no cambia la ref', async (nav, base) => {
+  const { pagina, registros } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300');
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  const refDe = async () => /Ref: ([0-9A-F]{8})/.exec(await mensajeDe(pagina))[1];
+  const refInicial = await refDe();
+  await pagina.locator('#pedido-nota').fill('Paso a las 10');
+  assert.strictEqual(await refDe(), refInicial);
+  await enviarPedido(pagina);
+  assert.strictEqual(cortaDe(registros[0]), refInicial);
+
+  await pagina.locator('#enviado-volver').click();
+  await pagina.locator('#pedido-nota').fill('Paso a las 18');
+  await enviarPedido(pagina);
+  assert.notStrictEqual(registros[1].p_ref, registros[0].p_ref);
+  assert.ok(registros[1].p_nota.includes('Paso a las 18'));
+  assert.ok(registros[1].p_nota.includes('Reemplaza al pedido: ' + refInicial));
+
+  await pagina.locator('#enviado-volver').click();
+  await pagina.locator('#pedido-nombre').fill('PRUEBA');
+  await enviarPedido(pagina);
+  assert.notStrictEqual(registros[2].p_ref, registros[1].p_ref);
+  assert.strictEqual(registros[2].p_cliente, 'PRUEBA');
+});
+
+caso('Repetidos: un pedido nuevo o uno de hace mas de 3 horas no reemplaza a nada', async (nav, base) => {
+  const { pagina, registros } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '300');
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  await enviarPedido(pagina);
+  await pagina.locator('#enviado-nuevo').click();
+  await sumar(pagina, '105');
+  await pagina.locator('#carrito').click();
+  await pagina.getByRole('radio', { name: 'Retiro' }).check();
+  assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
+  await enviarPedido(pagina);
+  assert.ok(!registros[1].p_nota.includes('Reemplaza'));
+
+  // Volvio al pedido, lo dejo abierto y lo cambia al otro dia
+  await pagina.locator('#enviado-volver').click();
+  await pagina.evaluate(() => {
+    const e = JSON.parse(localStorage.getItem('catalogo_ultimo_envio_v1'));
+    e.cuando -= 4 * 3600 * 1000;
+    localStorage.setItem('catalogo_ultimo_envio_v1', JSON.stringify(e));
+  });
+  await pagina.reload();
+  await esperarCatalogo(pagina);
+  await sumar(pagina, '105');
+  await pagina.locator('#carrito').click();
+  assert.ok(await pagina.locator('#pedido-reemplaza').isHidden());
+  assert.ok(!(await mensajeDe(pagina)).includes('Reemplaza'));
+});
+
+caso('Buscador: "mayonesas" y "cremosos" encuentran el producto en singular', async (nav, base) => {
+  const { pagina, errores } = await abrir(nav, base);
+  await esperarCatalogo(pagina);
+  for (const [texto, id] of [['mayonesas', '300'], ['kremosos', '200']]) {
+    await pagina.locator('#buscar').fill(texto);
+    await pagina.waitForFunction((id) => {
+      const piezas = [...document.querySelectorAll('#grilla .pieza')].map(p => p.dataset.id);
+      return piezas.length === 1 && piezas[0] === id;
+    }, id);
+  }
+  await pagina.locator('#buscar').fill('inexistente');
+  await pagina.locator('#estado-vacio').waitFor();
+  assert.deepStrictEqual(errores, []);
+});
+
+// ── Pedidos largos ──────────────────────────────────────────────────────
+caso('Pedido largo: conserva los precios mientras entran y avisa cuando falta algo', async (nav, base) => {
+  const extra = Array.from({ length: 100 }, (_, i) => ({ ...filasSupabase()[2], id: 'l' + i, sku: 'L' + i,
+    nombre: 'Queso cremoso marca numero ' + i, precio: 1234.5 + i }));
+  async function conProductos(cuantos) {
+    const pedido = {};
+    extra.slice(0, cuantos).forEach((p) => { pedido[p.id] = 2; });
+    const { pagina, contexto, registros } = await abrir(nav, base, { extra, storage: { catalogo_pedido_v1: JSON.stringify(pedido) } });
+    await esperarCatalogo(pagina);
+    await pagina.locator('#carrito').click();
+    await pagina.getByRole('radio', { name: 'Retiro' }).check();
+    const enlace = (await pagina.locator('#pedido-enviar').getAttribute('href')).split('?text=')[1];
+    assert.ok(enlace.length <= 3500, 'largo ' + enlace.length);
+    return { pagina, contexto, registros, texto: decodeURIComponent(enlace) };
+  }
+  const listados = (texto) => (texto.match(/Queso cremoso marca numero/g) || []).length;
+
+  let p = await conProductos(40);
+  assert.strictEqual(listados(p.texto), 40);
+  assert.strictEqual((p.texto.match(/2x Queso cremoso marca numero \d+ - \$ ?[\d.,]+/g) || []).length, 40);
+  assert.ok(await p.pagina.locator('#pedido-largo').isHidden());
+  await p.contexto.close();
+
+  p = await conProductos(60);
+  assert.strictEqual(listados(p.texto), 60);
+  assert.ok(p.texto.includes('Va sin precio por producto'));
+  assert.match(await p.pagina.locator('#pedido-largo').innerText(), /sin el precio de cada producto/);
+  await p.contexto.close();
+
+  p = await conProductos(100);
+  const afuera = 100 - listados(p.texto);
+  assert.ok(afuera > 0);
+  assert.ok(p.texto.includes('...y ' + afuera + ' productos mas'));
+  assert.match(await p.pagina.locator('#pedido-largo').innerText(), new RegExp(afuera + ' productos no entran'));
+  await p.pagina.locator('#pedido-enviar').click();
+  assert.match(await p.pagina.locator('#enviado-largo').innerText(), new RegExp(afuera + ' productos no entran'));
+  await p.pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.strictEqual(p.registros[0].p_items.length, 100);   // la base recibe todo
+  await p.contexto.close();
+});
+
+caso('Enviar sin poder: señala si falta elegir envío o retiro, o llegar al mínimo', async (nav, base) => {
+  const contexto = await nav.newContext({ viewport: { width: 390, height: 600 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const { pagina, registros } = await abrir(nav, base, { contexto });
+  await esperarCatalogo(pagina);
+  for (const id of ['300', '105', '200']) await sumar(pagina, id);
+  await pagina.locator('#pedido-lineas').evaluate((e) => { e.style.minHeight = '900px'; });
+  await pagina.locator('#carrito').click();
+  const falta = pagina.locator('#pedido-entrega.falta');
+  await pagina.locator('#pedido-enviar').click();
+  await falta.waitFor();
+  assert.match(await pagina.locator('#aviso').innerText(), /Falta elegir envío o retiro/);
+  assert.ok(await falta.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+
+  await pagina.getByRole('radio', { name: 'Envío' }).check();
+  await pagina.locator('#pedido-enviar').click();
+  assert.match(await pagina.locator('#aviso').innerText(), /Te faltan .* para el envío/);
+  assert.strictEqual(await pagina.evaluate(() => document.activeElement.id), 'pedido-elegir-retiro');
+  assert.strictEqual(registros.length, 0);
+
+  // Al resolverlo se apaga; el nombre sigue siendo optativo
+  await pagina.locator('#pedido-elegir-retiro').click();
+  assert.strictEqual(await falta.count(), 0);
+  await pagina.locator('#pedido-enviar').click();
+  await pagina.locator('#enviado-registro').filter({ hasText: 'registrado' }).waitFor();
+  assert.strictEqual(registros[0].p_cliente, '');
+  await contexto.close();
 });
 
 caso('Descuento activo en la base: manda el código aparte y muestra el total con descuento', async (nav, base) => {

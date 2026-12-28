@@ -128,6 +128,8 @@
 .pieza .pieza-precio { font-size: clamp(15px,1.6vw,19px); }
 .pieza .precio-unidad-etiqueta, .dest .precio-unidad-etiqueta { display: table; margin: 3px 0; padding: 2px 6px; border-radius: 5px; background: var(--losa-2); color: var(--tinta-2); }
 .pedido-entrega { min-width: 0; margin: 4px 0 8px; padding: 10px; border: 1px solid var(--borde); border-radius: var(--r-chico); background: var(--losa); }
+.pedido-entrega.falta { border-color: var(--marca); box-shadow: 0 0 0 2px var(--marca); }
+.pedido-entrega.falta legend { background: var(--losa); }   /* el borde no tacha la pregunta */
 /* Un solo desplazamiento mantiene accesibles las líneas y la confirmación,
    incluso cuando se despliega el aviso de envío o el teclado del teléfono. */
 #pedido-vista-lista { display: block; overflow-y: auto; overscroll-behavior: contain; }
